@@ -10,11 +10,6 @@
 
 <h2>Gérer vos ressources associées</h2>
 
-<?php if(session()->getFlashdata('message')): ?>
-<div class="alert alert-success">
-    <?= session()->getFlashdata('message') ?>
-</div>
-<?php endif; ?>
 
 <div class="form-group">
     <label for="semester-select">Sélectionnez un semestre</label>
@@ -29,6 +24,7 @@
 </div>
 
 <form method="post" action="<?= site_url('profil/update-ressources') ?>" id="resources-form">
+    <?= csrf_field() ?> <?php /* [v2] jeton CSRF (formulaire écrit à la main, sans form_open) */ ?>
     <ul id="resources-list">
         <!-- Ressources chargées dynamiquement par JS -->
     </ul>
@@ -36,7 +32,7 @@
 </form>
 
 <script>
-    const teacherResources = <?= json_encode($teacherResources) ?>;
+    const teacherResources = <?= json_encode($teacherResources, JSON_HEX_TAG) ?>;
 </script>
 
 <?= $this->endSection() ?>

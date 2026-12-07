@@ -99,7 +99,7 @@ MySGRDS | Modifier Rattrapage
                         'class' => 'form-input',
                         'value' => set_value('room', $rattrapage['salle']),
                         'required' => true,
-                        'maxlength' => 3
+                        'maxlength' => 10 // [v2] aligné sur la BD (VARCHAR(10)), ex : S101
                     ]); ?>
                     <?= validation_show_error('room') ?>
                 </div>
@@ -178,9 +178,7 @@ MySGRDS | Modifier Rattrapage
                     </tbody>
                 </table>
 
-                <div class="pagination-container">
-                    <?= $pager->links('default', 'default_full') ?>
-                </div>
+                <?php /* [v2] plus de pagination : tous les absents sont affichés (cf. Rattrapage::modifier) */ ?>
             </div>
         </div>
     </div>
@@ -191,17 +189,19 @@ MySGRDS | Modifier Rattrapage
             <a href="<?= base_url('rattrapage/detail/' . $rattrapage['id_rattrapage']) ?>" class="btn-action btn-refuse" style="background-color: #6c757d; box-shadow: -4px -4px 0 #495057;">
                 <span class="btn-icon">←</span> Annuler
             </a>
-            <a href="<?= base_url('rattrapage/refuser/' . $rattrapage['id_rattrapage']) ?>" 
-               class="btn-action btn-refuse" 
+            <?php /* [v2] bouton de soumission du formulaire d'annulation (POST + CSRF) placé hors du formulaire principal */ ?>
+            <button type="submit" form="form-annuler"
+               class="btn-action btn-refuse"
                style="background-color: #dc3545; box-shadow: -4px -4px 0 #c82333;"
                onclick="return confirm('Êtes-vous sûr de vouloir annuler ce rattrapage ?');">
                 <span class="btn-icon">x</span> Annuler le rattrapage
-            </a>
+            </button>
         </div>
         <?php echo form_submit('submit', '✓ Enregistrer les modifications', 'class="btn-action btn-validate"'); ?>
     </div>
     
     <?php echo form_close(); ?>
+    <?= form_open('rattrapage/refuser/' . $rattrapage['id_rattrapage'], ['id' => 'form-annuler']) ?><?= form_close() ?>
 </div>
 
 <?= $this->endSection() ?>

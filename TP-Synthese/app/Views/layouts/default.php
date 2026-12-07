@@ -1,16 +1,8 @@
 <?php
-use App\Models\TeachersModel;
-$session = session();
-$userFirstName = '';
-$userName = '';
-if ($session->get('connected')) {
-    $model = new TeachersModel();
-    $user = $model->find($session->get('code'));
-    if ($user) {
-        $userFirstName = esc($user['prenom']);
-        $userName = esc($user['nom']);
-    }
-}
+// [v2] la vue n'interroge plus la BD (2 requêtes à chaque page) : nom/prénom/photo sont en session
+// (posés à la connexion par Auth et mis à jour par Profil::update)
+$userFirstName = esc(session('prenom') ?? '');
+$userName = esc(session('nom') ?? '');
 ?>
 
 <!DOCTYPE html>
@@ -66,24 +58,22 @@ if ($session->get('connected')) {
 
                 <a class="btn btn-custom-profile" href="<?= base_url('profil') ?>">
                     <?php
-                    $photoUrl = session()->get('photo');
-                    if (empty($photoUrl) && session()->get('connected')) {
-                        $model = new \App\Models\TeachersModel();
-                        $user = $model->find(session()->get('code'));
-                        if (!empty($user['photo'])) {
-                            $photoUrl = $user['photo'];
-                            session()->set('photo', $photoUrl);
-                        }
-                    }
+                    $photoUrl = session('photo');
                     $finalUrl = !empty($photoUrl) ? base_url($photoUrl) : 'https://cdn-icons-png.flaticon.com/512/1946/1946429.png';
                     ?>
-                    <img class="navbar-profile-img" src="<?= $finalUrl ?>" alt="Profil" />
+                    <img class="navbar-profile-img" src="<?= esc($finalUrl, 'attr') ?>" alt="Profil" />
                 </a>
             </div>
         </div>
     </nav>
     <!-- Contenu principal -->
     <main class="container my-4 flex-grow-1">
+        <?php /* [v2] messages flash centralisés et échappés (avant : seulement sur certaines pages, sans esc()) */ ?>
+        <?php foreach (['success' => 'success', 'message' => 'success', 'error' => 'danger'] as $key => $class): ?>
+            <?php if ($msg = session()->getFlashdata($key)): ?>
+                <div class="alert alert-<?= $class ?>"><?= esc($msg) ?></div>
+            <?php endif; ?>
+        <?php endforeach; ?>
         <?= $this->renderSection('content') ?>
     </main>
     <!-- Footer -->
@@ -94,13 +84,7 @@ if ($session->get('connected')) {
     </footer>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     
-    <!-- Gestion des messages flash en pop-up -->
-    <script>
-        // Messages d'erreur
-        <?php if (session()->getFlashdata('error')): ?>
-            alert('<?= addslashes(session()->getFlashdata('error')) ?>');
-        <?php endif; ?>
-    </script>
+    <?php /* [v2] pop-up alert() supprimée : doublon du bandeau ci-dessus, et addslashes() ne protège pas du JS */ ?>
     
     <?= $this->renderSection('scripts') ?>
 </body>

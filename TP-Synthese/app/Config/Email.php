@@ -38,8 +38,8 @@ class Email extends BaseConfig
     /**
      * SMTP Password
      */
-    /*public string $SMTPPass = 'pkib vazs fehx gwzh';*/
-    public string $SMTPPass = 'jgmhoopvnjqdqogd';
+    // [v2] mot de passe retiré du code source : à définir dans .env (email.SMTPPass = ...)
+    public string $SMTPPass = '';
 
     /**
      * SMTP Port

@@ -20,11 +20,6 @@ MySGRDS | Page Compte
 
 <div class="auth-container compte-card">
 
-    <?php if (session()->getFlashdata('message')): ?>
-        <div class="alert alert-success" style="text-align: center; margin-bottom: 30px; border-radius: 10px;">
-            <?= session()->getFlashdata('message') ?>
-        </div>
-    <?php endif; ?>
 
     <div class="compte-layout">
 

@@ -26,9 +26,10 @@ class Database extends Config
      */
     public array $default = [
         'DSN'          => '',
-        'hostname'     => '163.5.141.42',
-        'username'     => 'page10',
-        'password'     => 'page10',
+        // [v2] identifiants retirés du code source : à définir dans .env (database.default.*)
+        'hostname'     => 'localhost',
+        'username'     => '',
+        'password'     => '',
         'database'     => 'ci4',
         'DBDriver'     => 'Postgre',
         'DBPrefix'     => '',

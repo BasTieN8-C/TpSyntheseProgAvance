@@ -19,7 +19,7 @@
 
 <div class="auth-container">
     <h1 class="logo-text">Ajouter un Enseignant</h1>
-    <p class="subtitle">Le mot de passe sera : <strong>changeme123</strong></p>
+    <p class="subtitle">Un mail lui sera envoyé pour définir son mot de passe.</p> <?php /* [v2] plus de mot de passe commun */ ?>
 
     <?php
     helper('form');

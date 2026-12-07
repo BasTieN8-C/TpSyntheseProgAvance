@@ -9,8 +9,10 @@ use App\Models\RessourceModel;
 use App\Models\TeachersModel;
 use App\Models\DsModel;
 use App\Models\AbsentModel;
-use App\Controllers\Auth;
 
+/**
+ * [v2] Les contrôles "connecté / rôle" sont faits par le filtre 'auth' (Config/Routes.php).
+ */
 class DS extends BaseController
 {
     protected $dsModel;
@@ -19,23 +21,32 @@ class DS extends BaseController
     protected $teacherModel;
     protected $studentModel;
     protected $absentModel;
-    protected $authController;
-    protected $emailController;
 
+    // [v2] plus d'instanciation des contrôleurs Auth et MailController, plus de requête getRole() à chaque page
     public function __construct()
     {
         helper(['form']);
-        
+
         $this->dsModel = new DsModel();
         $this->semesterModel = new SemestersModel();
         $this->resourceModel = new RessourceModel();
         $this->teacherModel = new TeachersModel();
         $this->studentModel = new StudentsModel();
         $this->absentModel = new AbsentModel();
-        $this->authController = new Auth();
-        $this->emailController = new MailController(); 
-        
-        session()->set('role', $this->teacherModel->getRole());
+    }
+
+    /**
+     * Filtres de la liste (partagés par index() et export())
+     */
+    private function getFilters(): array
+    {
+        $filters = [];
+        // [v2] + filtres 'etat' et 'etudiant'
+        foreach (['keyword', 'resource', 'semester', 'teacher', 'date_debut', 'date_fin', 'etat', 'etudiant'] as $key) {
+            $filters[$key] = trim((string) $this->request->getGet($key));
+        }
+
+        return $filters;
     }
 
     /**
@@ -43,21 +54,10 @@ class DS extends BaseController
      */
     public function index()
     {
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-        $this->dsModel->updateEtatByAbsences();
-        $this->dsModel->updateEtatByRattrapageDate();
+        $this->dsModel->refreshEtats(); // [v2] remplace les 2 boucles d'UPDATE
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
-        
-        $filters = [
-            'keyword' => $this->request->getGet('keyword') ?? '',
-            'resource' => $this->request->getGet('resource') ?? '',
-            'semester' => $this->request->getGet('semester') ?? '',
-            'teacher' => $this->request->getGet('teacher') ?? '',
-            'date_debut' => $this->request->getGet('date_debut') ?? '',
-            'date_fin' => $this->request->getGet('date_fin') ?? ''
-        ];
+
+        $filters = $this->getFilters();
 
         $data['dsList'] = $this->dsModel->getPaginatedDS($perPage, $filters);
         $data['pager'] = $this->dsModel->pager;
@@ -66,8 +66,34 @@ class DS extends BaseController
         $data['semesters'] = $this->semesterModel->getAllSemestersForDropdown();
         $data['resources'] = $this->resourceModel->getAllResourcesForDropdown();
         $data['teachers'] = $this->teacherModel->getAllTeachersForDropdown();
+        $data['etats'] = DsModel::ETATS;
 
         return view('ds/index', $data);
+    }
+
+    /**
+     * [v2] Export CSV de la liste des DS (mêmes filtres que la liste)
+     */
+    public function export()
+    {
+        $this->dsModel->refreshEtats();
+        $rows = $this->dsModel->getDSForExport($this->getFilters());
+
+        $csv = fopen('php://temp', 'r+');
+        fwrite($csv, "\xEF\xBB\xBF"); // BOM : accents corrects à l'ouverture dans Excel
+        fputcsv($csv, ['Semestre', 'Ressource', 'Intitulé', 'Enseignant', 'Date', 'Durée (min)', 'Type', 'Absents', 'État'], ';');
+        foreach ($rows as $r) {
+            fputcsv($csv, [
+                $r['semestre_code'], $r['coderessource'], $r['nomressource'],
+                $r['enseignant_prenom'] . ' ' . $r['enseignant_nom'],
+                date('d/m/Y', strtotime($r['date_ds'])), $r['duree_minutes'], $r['type_exam'],
+                $r['nb_absences'], $r['etat'],
+            ], ';');
+        }
+        rewind($csv);
+
+        return $this->response->download('ds_' . date('Y-m-d') . '.csv', stream_get_contents($csv))
+                              ->setContentType('text/csv; charset=UTF-8');
     }
 
     /**
@@ -75,20 +101,11 @@ class DS extends BaseController
      */
     public function detail($id = null)
     {
-        if ($this->authController->isConnected()) {
-            session()->setTempdata('redirect_after_login', 'ds/detail/' . $id, 300);
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (!$id) {
-            return redirect()->to('ds')->with('error', 'ID du DS non spécifié');
-        }
-
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
         $keyword = $this->request->getGet('keyword') ?? '';
 
         $ds = $this->dsModel->getDsWithDetails($id);
-        
+
         if (!$ds) {
             return redirect()->to('ds')->with('error', 'DS non trouvé');
         }
@@ -97,6 +114,11 @@ class DS extends BaseController
         $data['pager'] = $this->studentModel->pager;
         $data['keyword'] = $keyword;
         $data['ds'] = $ds;
+        // [v2] l'enseignant ne voit les actions que sur SES DS, et seulement s'il n'y a pas déjà de rattrapage
+        $data['canDecide'] = session('fonction') === 'ENS'
+            && $ds['enseignant_code'] === session('code')
+            && $ds['etat'] === 'EN ATTENTE'
+            && ! $this->dsModel->hasActiveRattrapage((int) $id);
 
         return view('ds/detail', $data);
     }
@@ -106,14 +128,6 @@ class DS extends BaseController
      */
     public function ajout()
     {
-
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-        if ( $this->authController->isDE() ) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
         $keyword = $this->request->getGet('keyword') ?? '';
         $semester = $this->request->getGet('semester') ?? 'S1';
@@ -144,7 +158,7 @@ class DS extends BaseController
         $data['resource'] = [$selectedResource];
         $data['teacher'] = [array_key_first($data['teachers']) ?? ''];
         $data['type'] = [array_key_first($data['types']) ?? ''];
-        
+
         $data['validation'] = \Config\Services::validation();
 
         return view('ds/ajout', $data);
@@ -153,26 +167,18 @@ class DS extends BaseController
     /**
      * Sauvegarde d'un nouveau DS
      */
-   public function save()
+    public function save()
     {
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if ($this->authController->isDE()) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $validSemesters = $this->semesterModel->getAllSemesterCodes();
         $validResources = $this->resourceModel->getAllResourceCodes();
-        $validTeachers = $this->teacherModel->getAllTeacherCodes(); // récupère les codes, pas les noms
+        $validTeachers = $this->teacherModel->getAllTeacherCodes();
         $validTypes = ['MACHINE', 'PAPIER', 'ORAL'];
 
         $rules = [
             'semester' => 'required|in_list[' . implode(',', $validSemesters) . ']',
             'resource' => 'required|in_list[' . implode(',', $validResources) . ']',
             'teacher'  => 'required|in_list[' . implode(',', $validTeachers) . ']',
-            'date'     => 'required|valid_date',
+            'date'     => 'required|valid_date[Y-m-d]',
             'type'     => 'required|in_list[' . implode(',', $validTypes) . ']',
             'duration' => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]'
         ];
@@ -183,95 +189,79 @@ class DS extends BaseController
 
         $semesterCode = $this->request->getPost('semester');
         $resourceCode = $this->request->getPost('resource');
-        $teacherCode = $this->request->getPost('teacher'); // on reçoit direct le code enseignant
+        $teacherCode = $this->request->getPost('teacher');
         $date = $this->request->getPost('date');
         $type = $this->request->getPost('type');
-        $duration = $this->request->getPost('duration');
 
-        list($heures, $minutes) = explode(':', $duration);
-        $dureeMinutes = ($heures * 60) + $minutes;
-
-        $semesterId = $this->semesterModel->getIdByCode($semesterCode);
-
-        if (!$semesterId) {
-            return redirect()->back()->withInput()->with('error', 'Semestre invalide');
-        }
-
-        // On vérifie aussi que le code enseignant existe bien en base, prudence
-        if (!$this->teacherModel->find($teacherCode)) {
-            return redirect()->back()->withInput()->with('error', 'Enseignant invalide');
-        }
-
-        $dsId = $this->dsModel->createDs([
-            'id_semestre' => $semesterId,
-            'date_ds' => $date,
-            'duree_minutes' => $dureeMinutes,
-            'type_exam' => $type,
-            'coderessource' => $resourceCode,
-            'codeenseignant' => $teacherCode
-        ]);
-
-        if (!$dsId) {
-            return redirect()->back()->withInput()->with('error', 'Erreur lors de la création du DS');
-        }
+        [$heures, $minutes] = explode(':', $this->request->getPost('duration'));
+        $dureeMinutes = ((int) $heures * 60) + (int) $minutes;
 
         $absents = $this->request->getPost('absent') ?? [];
         $justifies = $this->request->getPost('justifie') ?? [];
 
-        foreach ($absents as $studentCode => $value) {
-            $isJustified = isset($justifies[$studentCode]) ? 1 : 0;
-            $this->absentModel->markAbsent($dsId, $studentCode, $isJustified);
+        // [v2] DS + absences dans une transaction (avant : DS créé même si les absences échouaient)
+        $db = db_connect();
+        $db->transStart();
+
+        $dsId = $this->dsModel->createDs([
+            'id_semestre' => $this->semesterModel->getIdByCode($semesterCode),
+            'date_ds' => $date,
+            'duree_minutes' => $dureeMinutes,
+            'type_exam' => $type,
+            'coderessource' => $resourceCode,
+            'codeenseignant' => $teacherCode,
+            'etat' => count($absents) === 0 ? 'REFUSE' : 'EN ATTENTE',
+        ]);
+
+        foreach (array_keys($absents) as $studentCode) {
+            $this->absentModel->markAbsent($dsId, (string) $studentCode, isset($justifies[$studentCode]) ? 1 : 0);
         }
 
-        $message = "<p>Bonjour " . $this->teacherModel->find($teacherCode)['prenom'] . ",</p>"
-            . "<p>Un nouveau DS a été ajouté avec succès.</p>"
-            . "<p><b>Détails de l'examen :</b><br>"
-            . "Date : " . $date . "<br>"
-            . "Ressource : " . $resourceCode . "<br>"
-            . "Type : " . $type . "<br>"
-            . "Durée : " . $dureeMinutes . " minutes<br><br>"
-            . "Lien vers le DS : <a href=\"" . base_url('ds/detail/' . $dsId) . "\">Cliquez ici</a></p><br>"
-            . "<p>Les participants aux rattrapages sont :</p><br>";
+        $db->transComplete();
 
-        foreach ($absents as $studentCode => $value) {
-            $message .= "<p> - " . $this->studentModel->getNameByCode($studentCode) . "</p><br>";
+        if (!$db->transStatus()) {
+            return redirect()->back()->withInput()->with('error', 'Erreur lors de la création du DS');
         }
-        $message .= "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
 
-        $this->emailController->sendMail($this->teacherModel->getEmailByCode($teacherCode), 'Nouveau DS Ajouté', $message);
-
-        $etatInitial = (count($absents) === 0) ? 'REFUSE' : 'EN ATTENTE';
-        $this->dsModel->setEtat($dsId, $etatInitial);
+        $this->notifyTeacher((int) $dsId, false);
 
         return redirect()->to('ds/detail/' . $dsId)->with('success', 'DS ajouté avec succès');
     }
 
+    /**
+     * [v2] Mail à l'enseignant responsable (code dupliqué dans save() et update() auparavant)
+     */
+    private function notifyTeacher(int $dsId, bool $modifie): void
+    {
+        $ds = $this->dsModel->getDsWithDetails($dsId);
+        $teacher = $this->teacherModel->find($ds['enseignant_code']);
+        $absents = array_map(
+            static fn ($s) => $s['nom'] . ' ' . $s['prenom'],
+            $this->studentModel->getAbsentStudentsByDs($dsId)
+        );
 
+        service('mailer')->sendView($teacher['email'], $modifie ? 'DS modifié' : 'Nouveau DS ajouté', 'ds', [
+            'ds' => $ds, 'teacher' => $teacher, 'absents' => $absents, 'modifie' => $modifie,
+        ]);
+    }
 
     /**
      * Formulaire de modification d'un DS
      */
     public function modifier($id)
     {
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        // Vérifier si l'utilisateur est directeur des études
-        if ($this->authController->isDE()) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
         $ds = $this->dsModel->getDsWithDetails($id);
 
         if (!$ds) {
-            return redirect()->to('DS')->with('error', 'DS non trouvé');
+            return redirect()->to('ds')->with('error', 'DS non trouvé');
         }
 
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
         $keyword = $this->request->getGet('keyword') ?? '';
 
-        // Récupérer tous les étudiants du semestre avec leur statut d'absence pour ce DS
-        $data['students'] = $this->studentModel->getStudentsWithAbsenceForDsBySemester($ds['semestre_code'],$id, $perPage, $keyword);
+        // [v2] tous les étudiants du semestre sur une seule page : update() supprime puis recrée TOUTES les
+        // absences du DS, donc avec 10 étudiants par page les absents des autres pages étaient effacés.
+        // shortcut: 1000 étudiants max par semestre, passer à une mise à jour ciblée au-delà.
+        $data['students'] = $this->studentModel->getStudentsWithAbsenceForDsBySemester($ds['semestre_code'], $id, 1000, $keyword);
         $data['pager'] = $this->studentModel->pager;
         $data['keyword'] = $keyword;
         $data['ds'] = $ds;
@@ -286,144 +276,86 @@ class DS extends BaseController
      */
     public function update($id)
     {
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        // Vérifier si l'utilisateur est directeur des études
-        if ($this->authController->isDE()) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $ds = $this->dsModel->getDsWithDetails($id);
 
         if (!$ds) {
-            return redirect()->to('DS')->with('error', 'DS non trouvé');
+            return redirect()->to('ds')->with('error', 'DS non trouvé');
         }
 
         $rules = [
-            'date' => 'required|valid_date',
+            'date' => 'required|valid_date[Y-m-d]',
             'type' => 'required|in_list[MACHINE,PAPIER,ORAL]',
             'duration' => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]'
         ];
 
+        // [v2] redirection avec erreurs (avant : la vue était ré-affichée avec une liste d'étudiants différente)
         if (!$this->validate($rules)) {
-            $dsDetails = $this->dsModel->getDsWithDetails($id);
-            $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
-            $keyword = $this->request->getGet('keyword') ?? '';
-
-            $data['students'] = $this->studentModel->getStudentsWithAbsenceForDs($id, $perPage, $keyword);
-            $data['pager'] = $this->studentModel->pager;
-            $data['keyword'] = $keyword;
-            $data['ds'] = $dsDetails;
-            $data['types'] = ['MACHINE' => 'Machine', 'ORAL' => 'Oral', 'PAPIER' => 'Papier'];
-            $data['validation'] = $this->validator;
-
-            return view('ds/modifier', $data);
+            return redirect()->back()->withInput();
         }
 
         $post = $this->request->getPost();
 
-        $duration = $post['duration'];
-        list($heures, $minutes) = explode(':', $duration);
-        $dureeMinutes = ($heures * 60) + $minutes;
+        [$heures, $minutes] = explode(':', $post['duration']);
+        $dureeMinutes = ((int) $heures * 60) + (int) $minutes;
 
-        $dsData = [
-            'date_ds' => $post['date'],
-            'duree_minutes' => $dureeMinutes,
-            'type_exam' => $post['type']
-        ];
-
-        $success = $this->dsModel->updateDs($id, $dsData);
-
-        if (!$success) {
-            return redirect()->back()->withInput()->with('error', 'Erreur lors de la modification du DS');
-        }
-
-        // Mettre à jour les absences
         $absents = $this->request->getPost('absent') ?? [];
         $justifies = $this->request->getPost('justifie') ?? [];
 
-        // Supprimer toutes les absences existantes pour ce DS
+        // [v2] transaction : avant, une erreur après le delete() laissait le DS sans aucune absence
+        $db = db_connect();
+        $db->transStart();
+
+        $this->dsModel->updateDs($id, [
+            'date_ds' => $post['date'],
+            'duree_minutes' => $dureeMinutes,
+            'type_exam' => $post['type'],
+            'etat' => count($absents) === 0 ? 'REFUSE' : 'EN ATTENTE',
+        ]);
+
         $this->absentModel->where('id_ds', $id)->delete();
 
-        // Réinsérer les nouvelles absences
-        foreach ($absents as $studentCode => $value) {
-            $isJustified = isset($justifies[$studentCode]) ? 1 : 0;
-            $this->absentModel->markAbsent($id, $studentCode, $isJustified);
+        foreach (array_keys($absents) as $studentCode) {
+            $this->absentModel->markAbsent((int) $id, (string) $studentCode, isset($justifies[$studentCode]) ? 1 : 0);
         }
 
-        // Mettre à jour l'état du DS
-        $etatInitial = (count($absents) === 0) ? 'REFUSE' : 'EN ATTENTE';
-        $this->dsModel->setEtat($id, $etatInitial);
+        $db->transComplete();
 
-        $message ="<p>Bonjour " . $ds['enseignant_nom'] . ",</p>"
-            . "<p>Le DS prévu le " . $ds['date_ds'] . " a été modifié.</p>"
-            . "<p><b>Nouveaux détails de l'examen :</b><br>"
-            . "Date : " . $post['date'] . "<br>"
-            . "Type : " . $post['type'] . "<br>"
-            . "Durée : " . $dureeMinutes . " minutes<br><br>"
-            . "Lien vers le DS : <a href=\"" . base_url('ds/detail/' . $id) . "\">Cliquez ici</a></p><br>"
-            . "<p>Les participants aux rattrapages sont :</p><br>";
-        foreach ($absents as $studentCode => $value) {
-            $message .= "<p> - " . $this->studentModel->getNameByCode($studentCode) . "</p><br>";
+        if (!$db->transStatus()) {
+            return redirect()->back()->withInput()->with('error', 'Erreur lors de la modification du DS');
         }
-        $message .= "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
 
-        $this->emailController->sendMail(
-            $this->teacherModel->getEmailByCode($ds['enseignant_code']),
-            'DS Modifié',$message);
+        $this->notifyTeacher((int) $id, true);
 
         return redirect()->to('ds/detail/' . $id)->with('success', 'DS modifié avec succès');
     }
 
-    /**
-     * Valider un rattrapage pour un DS
-     */
-    public function validerRattrapage($id)
-    {
-
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if ($this->authController->isENS()) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-        // TODO: Implémenter la validation de rattrapage
-        return redirect()->to('ds/detail/' . $id)->with('success', 'Rattrapage validé');
-    }
+    // [v2] validerRattrapage() supprimée : corps vide (TODO) qui affichait "Rattrapage validé" sans rien faire.
 
     /**
-     * Refuser un rattrapage pour un DS
+     * Enseignant : indique qu'il n'y aura pas de rattrapage pour ce DS, avec un commentaire facultatif.
+     * [v2] POST + CSRF, contrôle que le DS appartient à l'enseignant connecté, ajout du commentaire.
      */
     public function refuserRattrapage($id)
     {
-        if ($this->authController->isConnected()) {
-            return redirect()->to('login')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if ($this->authController->isENS()) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-        if (!$id) {
-            return redirect()->to('ds')->with('error', 'ID du DS non spécifié');
-        }
-    
-        // Vérifier que le DS existe
-        $ds = $this->dsModel->find($id);
+        $ds = $this->dsModel->getDsWithDetails($id);
         if (!$ds) {
             return redirect()->to('ds')->with('error', 'DS non trouvé');
         }
-    
-        // Mettre à jour l'état à REFUSE
-        $result = $this->dsModel->setEtat($id, 'REFUSE');
-    
-        if ($result) {
-            return redirect()->to('ds')->with('success', 'Rattrapage refusé avec succès. État du DS mis à jour.');
-        } else {
-            return redirect()->to('ds')->with('error', 'Erreur lors du refus du rattrapage.');
+
+        if ($ds['enseignant_code'] !== session('code')) {
+            return redirect()->to('ds/detail/' . $id)->with('error', 'Ce DS n\'est pas sous votre responsabilité.');
         }
+
+        if (!$this->validate(['commentaire' => 'permit_empty|max_length[500]'])) {
+            return redirect()->back()->withInput()->with('error', 'Le commentaire est limité à 500 caractères.');
+        }
+
+        $this->dsModel->update($id, [
+            'etat' => 'REFUSE',
+            'commentaire' => trim((string) $this->request->getPost('commentaire')) ?: null,
+        ]);
+
+        return redirect()->to('ds/detail/' . $id)->with('success', 'Absence de rattrapage enregistrée.');
     }
 
 
@@ -432,7 +364,7 @@ class DS extends BaseController
      */
     public function getResourcesBySemester()
     {
-        $semester = $this->request->getGet('semester');
+        $semester = (string) $this->request->getGet('semester');
         $resources = $this->resourceModel->getResourcesBySemesterForAjax($semester);
         return $this->response->setJSON($resources);
     }
@@ -442,7 +374,7 @@ class DS extends BaseController
      */
     public function getTeachersByResource()
     {
-        $resource = $this->request->getGet('resource');
+        $resource = (string) $this->request->getGet('resource');
         $teachers = $this->teacherModel->getTeachersByResourceCode($resource);
 
         $result = [];
@@ -460,7 +392,7 @@ class DS extends BaseController
      */
     public function getStudentsBySemester()
     {
-        $semester = $this->request->getGet('semester');
+        $semester = (string) $this->request->getGet('semester');
         $keyword = $this->request->getGet('keyword') ?? '';
         $students = $this->studentModel->getStudentsBySemesterForAjax($semester, $keyword);
         return $this->response->setJSON($students);

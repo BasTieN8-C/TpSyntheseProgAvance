@@ -17,13 +17,7 @@ MySGRDS | Visionner DS
 
 <?= $this->section('content') ?>
 
-<?php if (session()->getFlashdata('success')): ?>
-    <div class="alert alert-success"><?= session()->getFlashdata('success') ?></div>
-<?php endif; ?>
-
-<?php if (session()->getFlashdata('error')): ?>
-    <div class="alert alert-danger"><?= session()->getFlashdata('error') ?></div>
-<?php endif; ?>
+<?php /* [v2] messages flash affichés (échappés) par le layout */ ?>
 
 <div class="ds-detail-container">
     <div class="ds-detail-layout">
@@ -60,6 +54,19 @@ MySGRDS | Visionner DS
                 <label>Durée de l'évaluation</label>
                 <div class="info-value"><?= esc($ds['duree_formatee']) ?></div>
             </div>
+
+            <?php /* [v2] état du DS et commentaire de l'enseignant */ ?>
+            <div class="info-group">
+                <label>État</label>
+                <div class="info-value"><?= esc($ds['etat']) ?></div>
+            </div>
+
+            <?php if (!empty($ds['commentaire'])): ?>
+                <div class="info-group">
+                    <label>Commentaire de l'enseignant</label>
+                    <div class="info-value info-value-long"><?= nl2br(esc($ds['commentaire'])) ?></div>
+                </div>
+            <?php endif; ?>
         </div>
 
         <!-- Colonne droite: Étudiants -->
@@ -126,15 +133,22 @@ MySGRDS | Visionner DS
 
     <?php $role = session()->get('fonction');?>
     <!-- Boutons d'action -->
-    <?php if ($role === 'ENS'): ?>
-        <div class="action-buttons">
-            <a href="<?= base_url('ds/refuser/' . $ds['id_ds']) ?>" class="btn-action btn-refuse">
-                <span class="btn-icon">✕</span> Refuser le rattrapage
-            </a>
-            <a href="<?= base_url('rattrapage/ajouter/' . $ds['id_ds']) ?>" class="btn-action btn-validate">
-                <span class="btn-icon">✓</span> Valider le rattrapage
-            </a>
-        </div>
+    <?php /* [v2] actions réservées à l'enseignant responsable du DS (calculé dans DS::detail) ;
+             "pas de rattrapage" passe par un formulaire POST avec commentaire facultatif */ ?>
+    <?php if ($canDecide): ?>
+        <?= form_open('ds/refuser/' . $ds['id_ds'], ['class' => 'mt-3']) ?>
+            <label for="commentaire" class="form-label">Commentaire (facultatif, si pas de rattrapage)</label>
+            <textarea name="commentaire" id="commentaire" class="form-control mb-3" maxlength="500" rows="3"><?= esc(old('commentaire')) ?></textarea>
+            <div class="action-buttons">
+                <button type="submit" class="btn-action btn-refuse"
+                        onclick="return confirm('Confirmer qu\'il n\'y aura pas de rattrapage pour ce DS ?');">
+                    <span class="btn-icon">✕</span> Pas de rattrapage
+                </button>
+                <a href="<?= base_url('rattrapage/ajouter/' . $ds['id_ds']) ?>" class="btn-action btn-validate">
+                    <span class="btn-icon">✓</span> Programmer le rattrapage
+                </a>
+            </div>
+        <?= form_close() ?>
     <?php endif; ?>
 
     <?php if ($role === 'DE'): ?>

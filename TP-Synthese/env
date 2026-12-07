@@ -67,3 +67,16 @@
 #--------------------------------------------------------------------
 
 # logger.threshold = 4
+
+#--------------------------------------------------------------------
+# [v2] SGRDS : copier ce fichier en .env puis renseigner ces valeurs
+#--------------------------------------------------------------------
+# CI_ENVIRONMENT = development
+# app.baseURL = 'http://localhost:8080/'
+# database.default.hostname = localhost
+# database.default.database = sgrds
+# database.default.username =
+# database.default.password =
+# database.default.DBDriver = Postgre
+# database.default.port = 5432
+# email.SMTPPass =

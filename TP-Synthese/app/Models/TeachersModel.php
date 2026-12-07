@@ -8,7 +8,7 @@ class TeachersModel extends Model
 {
     protected $table = 'enseignant';
     protected $primaryKey = 'code';
-    protected $allowedFields = ['code', 'nom', 'prenom', 'email', 'password', 'fonction', 'reset_token', 'reset_expires', 'photo'];
+    protected $allowedFields = ['code', 'nom', 'prenom', 'email', 'password', 'fonction', 'reset_token', 'reset_expires', 'photo', 'remember_token']; // [v2] remember_token
     protected $useAutoIncrement = false;
 
     protected $returnType = 'array';
@@ -23,14 +23,8 @@ class TeachersModel extends Model
                     ->findAll();
     }
 
-    public function getRole()
-    {
-        $fonction = session()->get('code');
-
-        return $this->select('fonction')
-                    ->where('code', $fonction)
-                    ->findAll();
-    }
+    // [v2] getRole() supprimée : appelée dans chaque constructeur de contrôleur (1 requête SQL par page)
+    // pour stocker en session une clé 'role' jamais lue (le rôle est déjà dans session 'fonction').
 
     /**
      * Récupère tous les professeurs pour un dropdown
@@ -163,6 +157,22 @@ class TeachersModel extends Model
         }
 
         return $grouped;
+    }
+
+    /**
+     * [v2] Remplace le "supprimer puis réinsérer" fait dans le contrôleur Profil, dans une transaction
+     * (avant : en cas d'erreur à l'insertion, l'enseignant perdait toutes ses ressources).
+     */
+    public function setResourcesForTeacher(string $teacherCode, array $resourceCodes): bool
+    {
+        $this->db->transStart();
+        $this->db->table('enseignant_ressource')->where('codeenseignant', $teacherCode)->delete();
+        foreach (array_unique($resourceCodes) as $resCode) {
+            $this->addResourceToTeacher($teacherCode, $resCode);
+        }
+        $this->db->transComplete();
+
+        return $this->db->transStatus();
     }
 
     public function getAllTeacherCodes(): array

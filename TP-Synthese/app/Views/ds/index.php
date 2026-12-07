@@ -23,6 +23,10 @@ MySGRDS | DS
             <div class="search-box">
                 <input type="text" name="keyword" placeholder="Rechercher" value="<?= esc($filters['keyword'] ?? '') ?>">
             </div>
+            <?php /* [v2] filtre par étudiant absent (consultation "par étudiant" demandée par le sujet) */ ?>
+            <div class="search-box">
+                <input type="text" name="etudiant" placeholder="Étudiant (nom ou n°)" value="<?= esc($filters['etudiant'] ?? '') ?>">
+            </div>
             <div class="date-filters">
                 <label>Debut :</label>
                 <input type="date" name="date_debut" value="<?= esc($filters['date_debut'] ?? '') ?>">
@@ -42,6 +46,13 @@ MySGRDS | DS
                         <option value="<?= esc($code) ?>" <?= ($filters['semester'] ?? '') === $code ? 'selected' : '' ?>><?= esc($label) ?></option>
                     <?php endforeach; ?>
                 </select>
+                <?php /* [v2] filtre par état */ ?>
+                <select name="etat" class="filter-select">
+                    <option value="">État</option>
+                    <?php foreach ($etats as $etat): ?>
+                        <option value="<?= esc($etat) ?>" <?= ($filters['etat'] ?? '') === $etat ? 'selected' : '' ?>><?= esc(ucfirst(strtolower($etat))) ?></option>
+                    <?php endforeach; ?>
+                </select>
                 <select name="teacher" class="filter-select">
                     <option value="">Enseignant</option>
                     <?php foreach ($teachers as $nom => $fullname): ?>
@@ -56,6 +67,8 @@ MySGRDS | DS
             <div class="filter-buttons">
                 <a href="<?= base_url('ds') ?>" class="btn-filter btn-reset">Retirer les filtres</a>
                 <button type="submit" class="btn-filter btn-search">Rechercher</button>
+                <?php /* [v2] export CSV avec les filtres courants */ ?>
+                <a href="<?= site_url('ds/export') . '?' . esc(http_build_query($filters), 'attr') ?>" class="btn-filter btn-search">Export CSV</a>
             </div>
         </div>
         <?php echo form_close(); ?>

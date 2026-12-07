@@ -159,19 +159,12 @@ class RattrapageModel extends Model
         return $heures . 'h' . sprintf('%02d', $mins);
     }
 
+    /**
+     * [v2] Un seul UPDATE au lieu d'une boucle ; ne transforme plus un rattrapage annulé (REFUSE) en TERMINE.
+     */
     public function updateEtatByDate()
     {
-        $now = date('Y-m-d');
-
-        $sql = "SELECT id_rattrapage 
-                FROM rattrapage 
-                WHERE date_rattrapage < ? AND etat != 'TERMINE'";
-
-        $query = $this->db->query($sql, [$now]);
-        $rattrapages = $query->getResultArray();
-
-        foreach ($rattrapages as $rattrapage) {
-            $this->updateEtat($rattrapage['id_rattrapage'], 'TERMINE');
-        }
+        $this->db->query("UPDATE rattrapage SET etat = 'TERMINE'
+                          WHERE date_rattrapage < CURRENT_DATE AND etat NOT IN ('TERMINE', 'REFUSE')");
     }
 }

@@ -271,6 +271,25 @@ public function getAbsentStudentsForDs(int $idDs, int $perPage, ?string $keyword
         return $results;
     }
 
+    /**
+     * [v2] Tous les absents d'un DS, sans pagination. Les contrôleurs utilisaient la version paginée
+     * (10 par page) pour enregistrer/notifier : seuls les 10 premiers étudiants étaient traités.
+     */
+    public function getAbsentStudentsByDs(int $idDs, bool $onlyRattrape = false): array
+    {
+        $this->select('etudiant.code as id, etudiant.nom, etudiant.prenom, etudiant.email, etudiant.classe,
+                       a.absencejustifie as justifie, a.rattrape')
+             ->join('absence a', 'etudiant.code = a.code')
+             ->where('a.id_ds', $idDs)
+             ->orderBy('etudiant.nom', 'asc');
+
+        if ($onlyRattrape) {
+            $this->where('a.rattrape', 1);
+        }
+
+        return $this->findAll();
+    }
+
     public function getNameByCode(string $code): ?string
     {
         $student = $this->where('code', $code)->first();

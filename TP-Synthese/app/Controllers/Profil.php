@@ -5,23 +5,20 @@ namespace App\Controllers;
 use App\Controllers\BaseController;
 use App\Models\TeachersModel;
 use App\Models\RessourceModel;
-use App\Controllers\AuthController;
+use CodeIgniter\I18n\Time;
+
+/**
+ * [v2] Les contrôles "connecté / rôle" sont faits par le filtre 'auth' (Config/Routes.php).
+ */
 class Profil extends BaseController
 {
-
-    protected $authController;
     public function __construct()
     {
         helper(['form']);
-
-        $this->authController = new Auth();
     }
 
     public function index()
     {
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
 
         $session = session();
         $code  = $session->get('code');
@@ -43,9 +40,6 @@ class Profil extends BaseController
     {
         $session = session();
 
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
 
         $code  = $session->get('code');
         $model = new TeachersModel();
@@ -66,9 +60,6 @@ class Profil extends BaseController
     {
         $session = session();
 
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
 
         $code  = $session->get('code');
         $model = new TeachersModel();
@@ -124,6 +115,8 @@ class Profil extends BaseController
         }
         
         $model->update($code, $updateData);
+        // [v2] le layout lit nom/prénom en session
+        $session->set(['nom' => $updateData['nom'], 'prenom' => $updateData['prenom'], 'email' => $updateData['email']]);
 
         $session->setFlashdata('message', 'Votre profil a été mis à jour avec succès.');
 
@@ -134,11 +127,6 @@ class Profil extends BaseController
     {
         $session = session();
 
-        // Sécurité de base
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
         return view('profil/modifier_mdp');
     }
 
@@ -146,13 +134,10 @@ class Profil extends BaseController
     {
         $session = session();
 
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
 
         $rules = [
             'current_password' => 'required',
-            'new_password'     => 'required|min_length[6]',
+            'new_password'     => 'required|min_length[8]', // [v2] le message annonçait 8 mais la règle disait 6
             'confirm_password' => 'required|matches[new_password]',
         ];
 
@@ -196,11 +181,6 @@ class Profil extends BaseController
     {
         $session = session();
         
-        // Vérification : Est connecté ET est Directeur d'Études (DE)
-        if (!$session->get('connected') || $session->get('fonction') !== 'DE') {
-            return redirect()->to(site_url('profil'));
-        }
-
         helper(['form']);
         return view('profil/creer_enseignant');
     }
@@ -211,11 +191,6 @@ class Profil extends BaseController
     public function store_teacher()
     {
         $session = session();
-
-        // Sécurité
-        if (!$session->get('connected') || $session->get('fonction') !== 'DE') {
-            return redirect()->to(site_url('profil'));
-        }
 
         // Règles de validation (Similaire à l'inscription mais sans password)
         $rules = [
@@ -233,19 +208,28 @@ class Profil extends BaseController
 
         $model = new TeachersModel();
 
-        // Préparation des données
+        // [v2] plus de mot de passe commun "changeme123" (connu de tous, affiché à l'écran) :
+        // mot de passe aléatoire inutilisable + lien de définition du mot de passe envoyé par mail (48 h),
+        // en réutilisant le mécanisme "mot de passe oublié".
+        $token = bin2hex(random_bytes(16));
         $data = [
-            'code'     => $this->request->getPost('username'),
-            'nom'      => $this->request->getPost('nom'),
-            'prenom'   => $this->request->getPost('prenom'),
-            'email'    => $this->request->getPost('email'),
-            'fonction' => 'ENS',
-            'password' => password_hash('changeme123', PASSWORD_DEFAULT),
+            'code'          => $this->request->getPost('username'),
+            'nom'           => $this->request->getPost('nom'),
+            'prenom'        => $this->request->getPost('prenom'),
+            'email'         => $this->request->getPost('email'),
+            'fonction'      => 'ENS',
+            'password'      => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT),
+            'reset_token'   => $token,
+            'reset_expires' => Time::now()->addHours(48)->toDateTimeString(),
         ];
 
         $model->insert($data);
 
-        return redirect()->to(site_url('profil'))->with('message', 'Enseignant créé avec succès (Mdp: changeme123).');
+        $sent = service('mailer')->sendPasswordReset($data, site_url('reinitialiser/' . $token), '48 heures');
+
+        return redirect()->to(site_url('profil'))->with('message', $sent
+            ? 'Enseignant créé : un mail lui a été envoyé pour définir son mot de passe.'
+            : 'Enseignant créé, mais le mail n\'a pas pu être envoyé : il peut utiliser « mot de passe oublié ».');
     }
 
     public function gestionRessources()
@@ -271,25 +255,25 @@ class Profil extends BaseController
         $session = session();
         $teacherCode = $session->get('code');
         $teachersModel = new TeachersModel();
-        $db = db_connect();
-        
-        $selectedResources = $this->request->getPost('resources') ?? [];
-        
-        // Supprimer anciennes associations
-        $db->table('enseignant_ressource')->where('codeenseignant', $teacherCode)->delete();
-        
-        // Ajouter nouvelles associations sélectionnées
-        foreach ($selectedResources as $resCode) {
-            $teachersModel->addResourceToTeacher($teacherCode, $resCode);
+
+        // [v2] on ne garde que des codes de ressources existants, et la mise à jour (accès BD) est dans le modèle,
+        // en transaction
+        $selectedResources = array_intersect(
+            (array) ($this->request->getPost('resources') ?? []),
+            (new RessourceModel())->getAllResourceCodes()
+        );
+
+        if (! $teachersModel->setResourcesForTeacher($teacherCode, $selectedResources)) {
+            return redirect()->to(site_url('profil/gestion-ressources'))->with('error', 'Erreur lors de la mise à jour des ressources.');
         }
-        
+
         return redirect()->to(site_url('profil/gestion-ressources'))->with('message', 'Ressources mises à jour avec succès.');
     }
 
 
     public function getResourcesBySemester()
     {
-        $semester = $this->request->getGet('semester');
+        $semester = (string) $this->request->getGet('semester'); // [v2] null → erreur 500 auparavant
         $ressourceModel = new RessourceModel();
 
         $resources = $ressourceModel->getResourcesBySemesterForAjax($semester);

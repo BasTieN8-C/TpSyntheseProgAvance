@@ -34,6 +34,7 @@ class Filters extends BaseFilters
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
+        'auth'          => \App\Filters\AuthFilter::class, // [v2] contrôle connexion + rôle
     ];
 
     /**
@@ -73,12 +74,12 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            // 'csrf',
+            'csrf', // [v2] protection CSRF activée sur tous les POST (form_open() ajoute le jeton)
             // 'invalidchars',
         ],
         'after' => [
             // 'honeypot',
-            // 'secureheaders',
+            'secureheaders', // [v2] en-têtes X-Frame-Options, X-Content-Type-Options...
         ],
     ];
 

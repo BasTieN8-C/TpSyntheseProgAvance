@@ -8,7 +8,7 @@ class DsModel extends Model
 {
     protected $table = 'ds';
     protected $primaryKey = 'id_ds';
-    protected $allowedFields = ['id_semestre', 'date_ds', 'duree_minutes', 'type_exam', 'coderessource', 'codeenseignant', 'etat'];
+    protected $allowedFields = ['id_semestre', 'date_ds', 'duree_minutes', 'type_exam', 'coderessource', 'codeenseignant', 'etat', 'commentaire']; // [v2] commentaire
 
     protected $returnType = 'array';
     protected $useSoftDeletes = false;
@@ -17,7 +17,35 @@ class DsModel extends Model
     /**
      * Récupère la liste des DS avec pagination et filtres
      */
+    public const ETATS = ['EN ATTENTE', 'PREVU', 'REFUSE', 'TERMINE'];
+
     public function getPaginatedDS(int $perPage, array $filters = [])
+    {
+        $this->applyListFilters($filters);
+
+        $results = $this->paginate($perPage, 'default');
+
+        foreach ($results as &$row) {
+            $row['duree_formatee'] = $this->formatDuree($row['duree_minutes']);
+        }
+
+        return $results;
+    }
+
+    /**
+     * [v2] Même liste que getPaginatedDS, sans pagination (export CSV).
+     */
+    public function getDSForExport(array $filters = []): array
+    {
+        $this->applyListFilters($filters);
+
+        return $this->findAll();
+    }
+
+    /**
+     * [v2] Requête + filtres extraits de getPaginatedDS pour être partagés avec l'export.
+     */
+    private function applyListFilters(array $filters): void
     {
         $this->select('
             ds.id_ds,
@@ -65,15 +93,20 @@ class DsModel extends Model
             $this->where('ds.date_ds <=', $filters['date_fin']);
         }
 
-        $this->orderBy('ds.date_ds', 'DESC');
-
-        $results = $this->paginate($perPage, 'default');
-
-        foreach ($results as &$row) {
-            $row['duree_formatee'] = $this->formatDuree($row['duree_minutes']);
+        // [v2] filtre par état (valeur contrôlée : une valeur hors enum ferait planter PostgreSQL)
+        if (in_array($filters['etat'] ?? '', self::ETATS, true)) {
+            $this->where('ds.etat', $filters['etat']);
         }
 
-        return $results;
+        // [v2] filtre par étudiant absent (nom, prénom ou code) : consultation "par étudiant" du sujet
+        if (!empty($filters['etudiant'])) {
+            $kw = $this->db->escape('%' . $filters['etudiant'] . '%');
+            $this->where("EXISTS (SELECT 1 FROM absence a JOIN etudiant e ON e.code = a.code
+                          WHERE a.id_ds = ds.id_ds
+                          AND (e.nom ILIKE {$kw} OR e.prenom ILIKE {$kw} OR e.code ILIKE {$kw}))", null, false);
+        }
+
+        $this->orderBy('ds.date_ds', 'DESC');
     }
 
     /**
@@ -86,6 +119,8 @@ class DsModel extends Model
             ds.date_ds,
             ds.duree_minutes,
             ds.type_exam,
+            ds.etat,
+            ds.commentaire,
             ressource.coderessource,
             ressource.nomressource,
             enseignant.code as enseignant_code,
@@ -151,57 +186,33 @@ class DsModel extends Model
         return $this->update($idDs, ['etat' => $etat]);
     }
 
-    public function updateEtatByRattrapageDate()
+    /**
+     * [v2] Recalcule l'état des DS à partir de leurs rattrapages et absences.
+     * Remplace updateEtatByRattrapageDate() + updateEtatByAbsences() qui faisaient 1 UPDATE par DS
+     * à chaque affichage de la liste, et remettaient en PREVU un DS dont le rattrapage avait été annulé.
+     */
+    public function refreshEtats(): void
     {
-        $now = date('Y-m-d');
-    
-        // 1) DS dont le rattrapage est passé → état TERMINE
-        $sqlTermine = "SELECT ds.id_ds
-                       FROM ds
-                       JOIN rattrapage ON ds.id_ds = rattrapage.id_ds
-                       WHERE rattrapage.date_rattrapage < ?";
-    
-        $queryTermine = $this->db->query($sqlTermine, [$now]);
-        $dsTermines = $queryTermine->getResultArray();
-    
-        foreach ($dsTermines as $row) {
-            $this->setEtat($row['id_ds'], 'TERMINE');
-        }
-    
-        // 2) DS avec rattrapage futur → état PREVU
-        $sqlPrevu = "SELECT ds.id_ds
-                     FROM ds
-                     JOIN rattrapage ON ds.id_ds = rattrapage.id_ds
-                     WHERE rattrapage.date_rattrapage >= ?";
-    
-        $queryPrevu = $this->db->query($sqlPrevu, [$now]);
-        $dsPrevus = $queryPrevu->getResultArray();
-    
-        foreach ($dsPrevus as $row) {
-            $this->setEtat($row['id_ds'], 'PREVU');
-        }
-    }
+        // DS sans aucun absent → pas de rattrapage nécessaire
+        $this->db->query("UPDATE ds SET etat = 'REFUSE'
+                          WHERE etat <> 'REFUSE'
+                          AND NOT EXISTS (SELECT 1 FROM absence a WHERE a.id_ds = ds.id_ds)");
 
+        // DS avec rattrapage actif : TERMINE si la date est passée, PREVU sinon
+        $this->db->query("UPDATE ds SET etat = CASE WHEN r.date_rattrapage < CURRENT_DATE
+                                                    THEN 'TERMINE'::etat ELSE 'PREVU'::etat END
+                          FROM rattrapage r
+                          WHERE r.id_ds = ds.id_ds AND r.etat <> 'REFUSE'");
+    }
 
     /**
-     * Vérifie et corrige les DS sans absences qui ne sont pas en état REFUSE
+     * [v2] Rattrapage actif (non annulé) d'un DS, pour empêcher d'en créer deux.
      */
-    public function updateEtatByAbsences()
+    public function hasActiveRattrapage(int $idDs): bool
     {
-        $sql = "SELECT ds.id_ds
-                FROM ds 
-                LEFT JOIN absence ON absence.id_ds = ds.id_ds
-                WHERE ds.etat != 'REFUSE' 
-                AND ds.etat IS NOT NULL
-                GROUP BY ds.id_ds 
-                HAVING COUNT(absence.id_ds) = 0";
-    
-        $query = $this->db->query($sql);
-        $dsSansAbsences = $query->getResultArray();
-    
-        foreach ($dsSansAbsences as $row) {
-            $this->setEtat($row['id_ds'], 'REFUSE');
-        }
+        return $this->db->table('rattrapage')
+            ->where('id_ds', $idDs)
+            ->where('etat !=', 'REFUSE')
+            ->countAllResults() > 0;
     }
-    
 }

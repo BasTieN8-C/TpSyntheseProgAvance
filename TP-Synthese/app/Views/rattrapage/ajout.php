@@ -19,7 +19,7 @@ MySGRDS | Ajouter Rattrapage
 
 <div class="ds-ajout-container">
     <?php echo form_open('rattrapage/sauvegarder/' . $DSInformation['idDs']); ?>
-    <?php echo form_hidden('codeEnseignant', $DSInformation['codeEnseignant']); ?>
+    <?php /* [v2] champs cachés semester/resource/teacher/codeEnseignant supprimés : le serveur les lit depuis le DS */ ?>
     
     <div class="ds-ajout-layout">
         <!-- Colonne gauche: Évaluation -->
@@ -29,19 +29,16 @@ MySGRDS | Ajouter Rattrapage
             <div class="form-group">
                 <label>Semestre</label>
                 <div class="info-value"><?= esc($DSInformation['semester']) ?></div>
-                <?php echo form_hidden('semester', $DSInformation['semester']); ?>
             </div>
 
             <div class="form-group">
                 <label>Ressource</label>
                 <div class="info-value info-value-long"><?= esc($DSInformation['resource']) ?></div>
-                <?php echo form_hidden('resource', $DSInformation['resource']); ?>
             </div>
 
             <div class="form-group">
                 <label>Professeur</label>
                 <div class="info-value"><?= esc($DSInformation['teacher']) ?></div>
-                <?php echo form_hidden('teacher', $DSInformation['teacher']); ?>
             </div>
 
             <div class="form-group">
@@ -95,7 +92,7 @@ MySGRDS | Ajouter Rattrapage
                         'value' => set_value('room'),
                         'required' => true,
                         'placeholder' => '707',
-                        'maxlength' => 3
+                        'maxlength' => 10 // [v2] aligné sur la BD (VARCHAR(10)), ex : S101
                     ]); ?>
                     <?= validation_show_error('room') ?>
                 </div>
@@ -146,7 +143,7 @@ MySGRDS | Ajouter Rattrapage
                         <?php if (!empty($students)): ?>
 
                             <?php 
-                            $oldJustify = $old_justify ?? [];
+                            $oldJustify = old('justify') ?? []; // [v2] valeurs ressaisies après redirection avec erreurs
                             foreach ($students as $student): 
                                 $sid = esc($student['id']);
                                 $checked = isset($oldJustify[$sid]) && $oldJustify[$sid] === 'on';

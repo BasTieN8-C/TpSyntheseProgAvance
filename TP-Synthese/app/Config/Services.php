@@ -19,6 +19,16 @@ use CodeIgniter\Config\BaseService;
  */
 class Services extends BaseService
 {
+    // [v2] service d'envoi de mails partagé : service('mailer')
+    public static function mailer(bool $getShared = true): \App\Libraries\Mailer
+    {
+        if ($getShared) {
+            return static::getSharedInstance('mailer');
+        }
+
+        return new \App\Libraries\Mailer();
+    }
+
     /*
      * public static function example($getShared = true)
      * {

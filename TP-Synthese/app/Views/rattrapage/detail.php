@@ -17,13 +17,8 @@ MySGRDS | Visionner Rattrapage
 
 <?= $this->section('content') ?>
 
-<?php if (session()->getFlashdata('success')): ?>
-    <div class="alert alert-success"><?= session()->getFlashdata('success') ?></div>
-<?php endif; ?>
+<?php /* [v2] messages flash affichés (échappés) par le layout */ ?>
 
-<?php if (session()->getFlashdata('error')): ?>
-    <div class="alert alert-danger"><?= session()->getFlashdata('error') ?></div>
-<?php endif; ?>
 
 <div class="ds-detail-container">
     <div class="ds-detail-layout">
@@ -148,7 +143,8 @@ MySGRDS | Visionner Rattrapage
     </div>
 
     <!-- Bouton d'action -->
-    <?php if (session()->get('fonction') === 'ENS'): ?>
+    <?php /* [v2] seulement l'enseignant responsable, et pas pour un rattrapage annulé */ ?>
+    <?php if (session('code') === $rattrapage['enseignant_code'] && $rattrapage['etat'] !== 'REFUSE'): ?>
     <div class="action-buttons">
         <a href="<?= base_url('rattrapage/modifier/' . $rattrapage['id_rattrapage']) ?>" class="btn-action btn-validate">
             <span class="btn-icon">✎</span> Modifier le rattrapage
