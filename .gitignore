@@ -1,0 +1,63 @@
+# Marshcode
+.marshcode
+
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+
+# Dépendances PHP / Composer
+vendor/
+composer.phar
+
+# CodeIgniter 4 (fichiers générés dans writable/)
+**/writable/cache/*
+!**/writable/cache/index.html
+!**/writable/cache/.htaccess
+!**/writable/cache/.gitkeep
+
+**/writable/debugbar/*
+!**/writable/debugbar/index.html
+!**/writable/debugbar/.htaccess
+!**/writable/debugbar/.gitkeep
+
+**/writable/logs/*
+!**/writable/logs/index.html
+!**/writable/logs/.htaccess
+!**/writable/logs/.gitkeep
+
+**/writable/session/*
+!**/writable/session/index.html
+!**/writable/session/.htaccess
+!**/writable/session/.gitkeep
+
+**/writable/uploads/*
+!**/writable/uploads/index.html
+!**/writable/uploads/.htaccess
+!**/writable/uploads/.gitkeep
+
+# Tests et outils PHP (PHPUnit, PHP-CS-Fixer)
+**/build/
+.phpunit.cache/
+.phpunit.result.cache
+.php-cs-fixer.cache
+
+# Node.js (si utilisé)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE et éditeurs
+.vscode/
+.idea/
+nbproject/
+*.swp
+*.swo
+*~
+
+# Fichiers système (OS)
+.DS_Store
+Thumbs.db
+Desktop.ini
+.directory
