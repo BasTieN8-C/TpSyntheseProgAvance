@@ -59,3 +59,25 @@ $routes->get('rattrapage/modifier/(:num)', 'Rattrapage::modifier/$1');
 $routes->post('rattrapage/modifier/(:num)', 'Rattrapage::update/$1');
 $routes->get('rattrapage/refuser/(:num)', 'Rattrapage::refuser/$1');
 
+// Gestion (DE)
+$routes->get('gestion', 'Gestion::index');
+
+$routes->get('gestion/enseignants', 'Gestion::enseignants');
+$routes->get('gestion/enseignants/ajouter', 'Gestion::ajouterEnseignant');
+$routes->post('gestion/enseignants/sauvegarder', 'Gestion::saveEnseignant');
+$routes->get('gestion/enseignants/modifier/(:segment)', 'Gestion::modifierEnseignant/$1');
+$routes->post('gestion/enseignants/modifier/(:segment)', 'Gestion::updateEnseignant/$1');
+$routes->post('gestion/enseignants/supprimer/(:segment)', 'Gestion::supprimerEnseignant/$1');
+$routes->get('gestion/enseignants/ressources/(:segment)', 'Gestion::ressourcesEnseignant/$1');
+$routes->post('gestion/enseignants/ressources/(:segment)', 'Gestion::saveRessourcesEnseignant/$1');
+
+$routes->get('gestion/ressources', 'Gestion::ressources');
+$routes->post('gestion/ressources/sauvegarder', 'Gestion::saveRessources');
+
+$routes->get('gestion/ds', 'Gestion::ds');
+$routes->post('gestion/ds/affecter/(:num)', 'Gestion::affecterDs/$1');
+
+$routes->get('gestion/etudiants', 'Gestion::etudiants');
+$routes->get('gestion/etudiants/modifier/(:segment)', 'Gestion::modifierEtudiant/$1');
+$routes->post('gestion/etudiants/modifier/(:segment)', 'Gestion::updateEtudiant/$1');
+

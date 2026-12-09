@@ -170,4 +170,132 @@ class TeachersModel extends Model
         $teachers = $this->select('code')->findAll();
         return array_column($teachers, 'code');
     }
+
+    /**
+     * Liste paginée et filtrée des enseignants pour l'espace Gestion
+     */
+    public function getPaginatedTeachers(int $perPage, ?string $keyword = null, ?string $fonction = null): array
+    {
+        $this->select('code, nom, prenom, email, fonction');
+
+        if (!empty($keyword)) {
+            $this->groupStart()
+                 ->like('code', $keyword)
+                 ->orLike('nom', $keyword)
+                 ->orLike('prenom', $keyword)
+                 ->orLike('email', $keyword)
+                 ->groupEnd();
+        }
+
+        if (!empty($fonction)) {
+            $this->where('fonction', $fonction);
+        }
+
+        $this->orderBy('nom', 'ASC')->orderBy('prenom', 'ASC');
+
+        return $this->paginate($perPage, 'default');
+    }
+
+    /**
+     * Liste des enseignants indexée par code pour les formulaires (assignation DS, etc.)
+     */
+    public function getTeachersCodeDropdown(): array
+    {
+        $teachers = $this->select('code, nom, prenom, fonction')
+                         ->orderBy('nom', 'ASC')
+                         ->orderBy('prenom', 'ASC')
+                         ->findAll();
+
+        $dropdown = [];
+        foreach ($teachers as $teacher) {
+            $dropdown[$teacher['code']] = strtoupper($teacher['nom']) . ' ' . ucfirst($teacher['prenom']) . ' (' . $teacher['code'] . ')';
+        }
+
+        return $dropdown;
+    }
+
+    /**
+     * Codes des ressources associées à un enseignant
+     */
+    public function getResourceCodesByTeacher(string $teacherCode): array
+    {
+        $rows = $this->db->table('enseignant_ressource')
+                         ->select('coderessource')
+                         ->where('codeenseignant', $teacherCode)
+                         ->get()
+                         ->getResultArray();
+
+        return array_column($rows, 'coderessource');
+    }
+
+    /**
+     * Codes des enseignants associés à une ressource
+     */
+    public function getTeacherCodesByResource(string $resourceCode): array
+    {
+        $rows = $this->db->table('enseignant_ressource')
+                         ->select('codeenseignant')
+                         ->where('coderessource', $resourceCode)
+                         ->get()
+                         ->getResultArray();
+
+        return array_column($rows, 'codeenseignant');
+    }
+
+    /**
+     * Synchronise les enseignants associés à une ressource
+     */
+    public function syncTeachersForResource(string $resourceCode, array $teacherCodes): void
+    {
+        $table = $this->db->table('enseignant_ressource');
+        $table->where('coderessource', $resourceCode)->delete();
+
+        $uniqueCodes = array_values(array_unique(array_filter($teacherCodes)));
+        foreach ($uniqueCodes as $teacherCode) {
+            $table->insert([
+                'codeenseignant' => $teacherCode,
+                'coderessource'  => $resourceCode,
+            ]);
+        }
+    }
+
+    /**
+     * Synchronise les ressources associées à un enseignant
+     */
+    public function syncResourcesForTeacher(string $teacherCode, array $resourceCodes): void
+    {
+        $table = $this->db->table('enseignant_ressource');
+        $table->where('codeenseignant', $teacherCode)->delete();
+
+        $uniqueCodes = array_values(array_unique(array_filter($resourceCodes)));
+        foreach ($uniqueCodes as $resourceCode) {
+            $table->insert([
+                'codeenseignant' => $teacherCode,
+                'coderessource'  => $resourceCode,
+            ]);
+        }
+    }
+
+    /**
+     * Vérifie si l'enseignant est référencé par un DS ou un rattrapage
+     */
+    public function hasLinkedRecords(string $teacherCode): bool
+    {
+        $dsCount = $this->db->table('ds')->where('codeenseignant', $teacherCode)->countAllResults();
+        if ($dsCount > 0) {
+            return true;
+        }
+
+        $rattrapageCount = $this->db->table('rattrapage')->where('code', $teacherCode)->countAllResults();
+        return $rattrapageCount > 0;
+    }
+
+    /**
+     * Supprime un enseignant et ses associations de ressources
+     */
+    public function deleteTeacherAndLinks(string $teacherCode): bool
+    {
+        $this->db->table('enseignant_ressource')->where('codeenseignant', $teacherCode)->delete();
+        return (bool) $this->delete($teacherCode);
+    }
 }

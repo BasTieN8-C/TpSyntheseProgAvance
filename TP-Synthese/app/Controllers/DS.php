@@ -275,6 +275,7 @@ class DS extends BaseController
         $data['pager'] = $this->studentModel->pager;
         $data['keyword'] = $keyword;
         $data['ds'] = $ds;
+        $data['teachers'] = $this->teacherModel->getTeachersCodeDropdown();
         $data['types'] = ['MACHINE' => 'Machine', 'ORAL' => 'Oral', 'PAPIER' => 'Papier'];
         $data['validation'] = \Config\Services::validation();
 
@@ -301,9 +302,12 @@ class DS extends BaseController
             return redirect()->to('ds')->with('error', 'DS non trouvé');
         }
 
+        $validTeachers = $this->teacherModel->getAllTeacherCodes();
+
         $rules = [
-            'date' => 'required|valid_date',
-            'type' => 'required|in_list[MACHINE,PAPIER,ORAL]',
+            'teacher'  => 'required|in_list[' . implode(',', $validTeachers) . ']',
+            'date'     => 'required|valid_date',
+            'type'     => 'required|in_list[MACHINE,PAPIER,ORAL]',
             'duration' => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]'
         ];
 
@@ -312,10 +316,11 @@ class DS extends BaseController
             $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
             $keyword = $this->request->getGet('keyword') ?? '';
 
-            $data['students'] = $this->studentModel->getStudentsWithAbsenceForDs($id, $perPage, $keyword);
+            $data['students'] = $this->studentModel->getStudentsWithAbsenceForDsBySemester($dsDetails['semestre_code'], $id, $perPage, $keyword);
             $data['pager'] = $this->studentModel->pager;
             $data['keyword'] = $keyword;
             $data['ds'] = $dsDetails;
+            $data['teachers'] = $this->teacherModel->getTeachersCodeDropdown();
             $data['types'] = ['MACHINE' => 'Machine', 'ORAL' => 'Oral', 'PAPIER' => 'Papier'];
             $data['validation'] = $this->validator;
 
@@ -328,10 +333,14 @@ class DS extends BaseController
         list($heures, $minutes) = explode(':', $duration);
         $dureeMinutes = ($heures * 60) + $minutes;
 
+        $teacherCode = $post['teacher'];
+        $teacher = $this->teacherModel->find($teacherCode);
+
         $dsData = [
-            'date_ds' => $post['date'],
-            'duree_minutes' => $dureeMinutes,
-            'type_exam' => $post['type']
+            'codeenseignant' => $teacherCode,
+            'date_ds'        => $post['date'],
+            'duree_minutes'  => $dureeMinutes,
+            'type_exam'      => $post['type']
         ];
 
         $success = $this->dsModel->updateDs($id, $dsData);
@@ -357,7 +366,8 @@ class DS extends BaseController
         $etatInitial = (count($absents) === 0) ? 'REFUSE' : 'EN ATTENTE';
         $this->dsModel->setEtat($id, $etatInitial);
 
-        $message ="<p>Bonjour " . $ds['enseignant_nom'] . ",</p>"
+        $teacherNom = $teacher ? $teacher['nom'] : $ds['enseignant_nom'];
+        $message ="<p>Bonjour " . $teacherNom . ",</p>"
             . "<p>Le DS prévu le " . $ds['date_ds'] . " a été modifié.</p>"
             . "<p><b>Nouveaux détails de l'examen :</b><br>"
             . "Date : " . $post['date'] . "<br>"
@@ -371,7 +381,7 @@ class DS extends BaseController
         $message .= "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
 
         $this->emailController->sendMail(
-            $this->teacherModel->getEmailByCode($ds['enseignant_code']),
+            $this->teacherModel->getEmailByCode($teacherCode),
             'DS Modifié',$message);
 
         return redirect()->to('ds/detail/' . $id)->with('success', 'DS modifié avec succès');

@@ -276,4 +276,58 @@ public function getAbsentStudentsForDs(int $idDs, int $perPage, ?string $keyword
         $student = $this->where('code', $code)->first();
         return $student ? $student['nom'] . ' ' . $student['prenom'] : null;
     }
+
+    /**
+     * Liste paginée et filtrée de tous les étudiants pour l'espace Gestion
+     */
+    public function getPaginatedStudents(int $perPage, ?string $keyword = null, ?string $semesterCode = null): array
+    {
+        $this->select('
+            etudiant.code,
+            etudiant.nom,
+            etudiant.prenom,
+            etudiant.email,
+            etudiant.classe,
+            etudiant.id_semestre,
+            s.code as semestre_code
+        ')
+        ->join('semestre s', 's.id_semestre = etudiant.id_semestre', 'left');
+
+        if (!empty($keyword)) {
+            $this->groupStart()
+                 ->like('etudiant.code', $keyword)
+                 ->orLike('etudiant.nom', $keyword)
+                 ->orLike('etudiant.prenom', $keyword)
+                 ->orLike('etudiant.email', $keyword)
+                 ->orLike('etudiant.classe', $keyword)
+                 ->groupEnd();
+        }
+
+        if (!empty($semesterCode)) {
+            $this->where('s.code', $semesterCode);
+        }
+
+        $this->orderBy('etudiant.nom', 'ASC')->orderBy('etudiant.prenom', 'ASC');
+
+        return $this->paginate($perPage, 'default');
+    }
+
+    /**
+     * Récupère un étudiant avec son code semestre
+     */
+    public function getStudentWithSemester(string $code): ?array
+    {
+        return $this->select('
+                etudiant.code,
+                etudiant.nom,
+                etudiant.prenom,
+                etudiant.email,
+                etudiant.classe,
+                etudiant.id_semestre,
+                s.code as semestre_code
+            ')
+            ->join('semestre s', 's.id_semestre = etudiant.id_semestre', 'left')
+            ->where('etudiant.code', $code)
+            ->first();
+    }
 }

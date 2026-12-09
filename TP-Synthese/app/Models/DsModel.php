@@ -21,6 +21,7 @@ class DsModel extends Model
     {
         $this->select('
             ds.id_ds,
+            ds.codeenseignant,
             ressource.coderessource,
             ressource.nomressource,
             enseignant.nom as enseignant_nom,

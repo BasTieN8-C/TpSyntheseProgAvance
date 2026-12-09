@@ -41,17 +41,18 @@ if ($session->get('connected')) {
                 <?php
                 $uri = service('uri');
                 $segment1 = $uri->getTotalSegments() > 0 ? $uri->getSegment(1) : '';
+                $role = session()->get('fonction');
+                $pageType = $this->renderSection('pageType');
                 ?>
                 <a class="btn btn-custom me-2 <?= ($segment1 == 'rattrapage') ? 'active' : '' ?>" href="<?= base_url('rattrapage') ?>">Rattrapage</a>
                 <a class="btn btn-custom me-2 <?= ($segment1 == 'ds') ? 'active' : '' ?>" href="<?= base_url('ds') ?>">DS</a>
+                <?php if ($role === 'DE'): ?>
+                    <a class="btn btn-custom me-2 <?= ($segment1 == 'gestion') ? 'active' : '' ?>" href="<?= base_url('gestion') ?>">Gestion</a>
+                <?php endif; ?>
             </div>
             <div class="navbar-title">
                 <?= $this->renderSection('navbarTitle') ?>
             </div>
-            <?php
-            $role = session()->get('fonction');
-            $pageType = $this->renderSection('pageType');
-            ?>
             <div class="d-flex align-items-center" style="gap: 15px;">
                 <?php if ($pageType === 'ds' && $role == 'DE'): ?>
                     <a class="btn btn-custom me-2" href="<?= base_url('ds/ajouter') ?>">+ Ajouter un DS</a>

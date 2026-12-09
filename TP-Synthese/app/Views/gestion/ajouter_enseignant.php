@@ -1,0 +1,64 @@
+<?= $this->extend('layouts/default') ?>
+<?= $this->section('pageType'); ?>gestion<?= $this->endSection(); ?>
+
+<?= $this->section('title') ?>
+Ajouter un enseignant
+<?= $this->endSection() ?>
+
+<?= $this->section('backUrl') ?><?= base_url('gestion/enseignants') ?><?= $this->endSection() ?>
+
+<?= $this->section('navbarTitle') ?>
+MySGRDS | Ajouter un enseignant
+<?= $this->endSection() ?>
+
+<?= $this->section('styles') ?>
+<link href="<?= base_url('assets/css/ds-ajout.css') ?>" rel="stylesheet" />
+<link href="<?= base_url('assets/css/gestion.css') ?>" rel="stylesheet" />
+<?= $this->endSection() ?>
+
+<?= $this->section('content') ?>
+
+<div class="gestion-container">
+    <div class="gestion-form-card">
+        <h2 class="section-title">Ajouter un enseignant</h2>
+        <p class="text-center mb-3">Mot de passe initial : <strong>changeme123</strong></p>
+
+        <?php if (isset($validation)): ?>
+            <div class="alert alert-danger"><?= $validation->listErrors() ?></div>
+        <?php endif; ?>
+
+        <?= form_open('gestion/enseignants/sauvegarder') ?>
+            <div class="form-group">
+                <label for="code">Identifiant (Code enseignant)</label>
+                <input type="text" name="code" id="code" class="form-input" value="<?= esc(set_value('code')) ?>" required placeholder="Ex: en000001">
+            </div>
+
+            <div class="form-group">
+                <label for="nom">Nom</label>
+                <input type="text" name="nom" id="nom" class="form-input" value="<?= esc(set_value('nom')) ?>" required>
+            </div>
+
+            <div class="form-group">
+                <label for="prenom">Prénom</label>
+                <input type="text" name="prenom" id="prenom" class="form-input" value="<?= esc(set_value('prenom')) ?>" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" name="email" id="email" class="form-input" value="<?= esc(set_value('email')) ?>" required>
+            </div>
+
+            <div class="form-group">
+                <label for="fonction">Rôle</label>
+                <?= form_dropdown('fonction', ['ENS' => 'Enseignant (ENS)', 'DE' => 'Directeur des Études (DE)'], set_value('fonction', 'ENS'), 'id="fonction" class="form-select"') ?>
+            </div>
+
+            <div class="gestion-form-actions">
+                <a href="<?= site_url('gestion/enseignants') ?>" class="btn-action btn-secondary">Annuler</a>
+                <button type="submit" class="btn-action btn-validate">Créer l'enseignant</button>
+            </div>
+        <?= form_close() ?>
+    </div>
+</div>
+
+<?= $this->endSection() ?>

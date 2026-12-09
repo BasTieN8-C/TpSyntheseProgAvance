@@ -37,8 +37,9 @@ MySGRDS | Modifier DS
             </div>
 
             <div class="form-group">
-                <label>Professeur</label>
-                <div class="info-value"><?= esc($ds['enseignant_complet']) ?></div>
+                <label for="teacher">Professeur</label>
+                <?php echo form_dropdown('teacher', $teachers, set_value('teacher', $ds['enseignant_code']), 'class="form-select" id="teacher"'); ?>
+                <?= validation_show_error('teacher') ?>
             </div>
 
             <div class="form-group">
