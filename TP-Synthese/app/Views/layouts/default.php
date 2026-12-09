@@ -99,7 +99,7 @@ if ($session->get('connected')) {
     <script>
         // Messages d'erreur
         <?php if (session()->getFlashdata('error')): ?>
-            alert('<?= addslashes(session()->getFlashdata('error')) ?>');
+            alert('<?= esc(session()->getFlashdata('error'), 'js') ?>');
         <?php endif; ?>
     </script>
     

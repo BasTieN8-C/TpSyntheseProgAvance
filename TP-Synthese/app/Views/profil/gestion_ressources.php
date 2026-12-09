@@ -12,7 +12,7 @@
 
 <?php if(session()->getFlashdata('message')): ?>
 <div class="alert alert-success">
-    <?= session()->getFlashdata('message') ?>
+    <?= esc(session()->getFlashdata('message')) ?>
 </div>
 <?php endif; ?>
 
