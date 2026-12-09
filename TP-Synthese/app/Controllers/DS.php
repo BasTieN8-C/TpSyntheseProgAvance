@@ -161,26 +161,6 @@ class DS extends BaseController
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
-        $notification = $this->request->getPost('notification_students');
-
-        if($notification == 1)
-        {
-            $students = $this->studentModel->getAllStudents();
-
-            foreach ($students as $student)
-            {
-                $email = $student['email'];
-
-                $subject = 'Notification de l\'ajout d\'un DS';
-                
-                $message = "<p>Bonjour " . $student['prenom'] . ",</p>"
-                    . "<p>Un nouveau DS a été ajouté. Veuillez consulter votre espace étudiant pour plus de détails.</p>"
-                    . "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
-
-                $this->emailController->sendMail($email, $subject, $message);
-            } 
-        }
-
         $validSemesters = $this->semesterModel->getAllSemesterCodes();
         $validResources = $this->resourceModel->getAllResourceCodes();
         $validTeachers = $this->teacherModel->getAllTeacherCodes(); // récupère les codes, pas les noms
@@ -260,6 +240,30 @@ class DS extends BaseController
 
         $etatInitial = (count($absents) === 0) ? 'REFUSE' : 'EN ATTENTE';
         $this->dsModel->setEtat($dsId, $etatInitial);
+
+        $notifyStudents = $this->request->getPost('notify_students') === '1';
+        $studentNotificationsSent = true;
+        if ($notifyStudents) {
+            $studentMessage = '<p>Un nouveau DS a été programmé.</p>'
+                . '<p><b>Date :</b> ' . esc($date) . '<br>'
+                . '<b>Ressource :</b> ' . esc($resourceCode) . '<br>'
+                . '<b>Type :</b> ' . esc($type) . '<br>'
+                . '<b>Durée :</b> ' . esc((string) $dureeMinutes) . ' minutes</p>'
+                . '<p><a href="' . esc(base_url('ds/detail/' . $dsId)) . '">Consulter le DS</a></p>';
+
+            $studentNotificationsSent = $this->notifyStudentsForDs(
+                (int) $semesterId,
+                'Nouveau DS programmé',
+                $studentMessage
+            );
+        }
+
+        if ($notifyStudents && ! $studentNotificationsSent) {
+            return redirect()->to('ds/detail/' . $dsId)->with(
+                'error',
+                'Le DS a été ajouté, mais certaines notifications aux étudiants n’ont pas pu être envoyées. Consultez les journaux.'
+            );
+        }
 
         return redirect()->to('ds/detail/' . $dsId)->with('success', 'DS ajouté avec succès');
     }
@@ -385,11 +389,63 @@ class DS extends BaseController
         }
         $message .= "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
 
+        $notifyStudents = $this->request->getPost('notify_students') === '1';
+        $studentNotificationsSent = true;
+        if ($notifyStudents) {
+            $studentMessage = '<p>Un DS a été modifié. Voici les nouvelles informations :</p>'
+                . '<p><b>Date :</b> ' . esc($post['date']) . '<br>'
+                . '<b>Ressource :</b> ' . esc($ds['nomressource']) . '<br>'
+                . '<b>Type :</b> ' . esc($post['type']) . '<br>'
+                . '<b>Durée :</b> ' . esc((string) $dureeMinutes) . ' minutes</p>'
+                . '<p><a href="' . esc(base_url('ds/detail/' . $id)) . '">Consulter le DS</a></p>';
+
+            $studentNotificationsSent = $this->notifyStudentsForDs(
+                (int) $ds['id_semestre'],
+                'DS modifié',
+                $studentMessage
+            );
+        }
+
         $this->emailController->sendMail(
             $this->teacherModel->getEmailByCode($teacherCode),
             'DS Modifié',$message);
 
+        if ($notifyStudents && ! $studentNotificationsSent) {
+            return redirect()->to('ds/detail/' . $id)->with(
+                'error',
+                'Le DS a été modifié, mais certaines notifications aux étudiants n’ont pas pu être envoyées. Consultez les journaux.'
+            );
+        }
+
         return redirect()->to('ds/detail/' . $id)->with('success', 'DS modifié avec succès');
+    }
+
+    private function notifyStudentsForDs(int $semesterId, string $subject, string $message): bool
+    {
+        $students = $this->studentModel->getStudentsWithEmailBySemesterId($semesterId);
+        if ($students === []) {
+            log_message('warning', 'Aucun étudiant trouvé pour le semestre ' . $semesterId . ' lors de la notification d’un DS.');
+            return false;
+        }
+
+        $allSent = true;
+        foreach ($students as $student) {
+            $email = trim((string) ($student['email'] ?? ''));
+            if ($email === '') {
+                log_message('warning', 'Adresse e-mail manquante pour l’étudiant ' . $student['code'] . '.');
+                $allSent = false;
+                continue;
+            }
+
+            $studentMessage = '<p>Bonjour ' . esc($student['prenom']) . ',</p>' . $message
+                . '<p>Cordialement,<br>L’équipe MYSGRDS.</p>';
+
+            if (! $this->emailController->sendMail($email, $subject, $studentMessage)) {
+                $allSent = false;
+            }
+        }
+
+        return $allSent;
     }
 
 

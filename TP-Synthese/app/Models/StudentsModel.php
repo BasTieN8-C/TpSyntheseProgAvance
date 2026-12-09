@@ -167,6 +167,13 @@ class StudentsModel extends Model
         return $results;
     }
 
+    public function getStudentsWithEmailBySemesterId(int $semesterId): array
+    {
+        return $this->select('code, nom, prenom, email')
+            ->where('id_semestre', $semesterId)
+            ->findAll();
+    }
+
 
 /**
  * Récupère uniquement les étudiants absents pour un DS spécifique
