@@ -10,6 +10,7 @@ use App\Models\TeachersModel;
 use App\Models\DsModel;
 use App\Models\AbsentModel;
 use App\Controllers\Auth;
+use App\Libraries\Mailer;
 
 class DS extends BaseController
 {
@@ -33,7 +34,7 @@ class DS extends BaseController
         $this->studentModel = new StudentsModel();
         $this->absentModel = new AbsentModel();
         $this->authController = new Auth();
-        $this->emailController = new MailController(); 
+        $this->emailController = new Mailer();
         
         session()->set('role', $this->teacherModel->getRole());
     }
@@ -151,7 +152,7 @@ class DS extends BaseController
     /**
      * Sauvegarde d'un nouveau DS
      */
-   public function save()
+    public function save()
     {
         if ($this->authController->isConnected()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
@@ -221,19 +222,21 @@ class DS extends BaseController
             $this->absentModel->markAbsent($dsId, $studentCode, $isJustified);
         }
 
-        $message = "<p>Bonjour " . $this->teacherModel->find($teacherCode)['prenom'] . ",</p>"
+        // Mail à l'enseignant (mailType = html : on échappe comme dans une vue)
+        $message = "<p>Bonjour " . esc($this->teacherModel->find($teacherCode)['prenom']) . ",</p>"
             . "<p>Un nouveau DS a été ajouté avec succès.</p>"
             . "<p><b>Détails de l'examen :</b><br>"
-            . "Date : " . $date . "<br>"
-            . "Ressource : " . $resourceCode . "<br>"
-            . "Type : " . $type . "<br>"
+            . "Date : " . esc($date) . "<br>"
+            . "Ressource : " . esc($resourceCode) . "<br>"
+            . "Type : " . esc($type) . "<br>"
             . "Durée : " . $dureeMinutes . " minutes<br><br>"
-            . "Lien vers le DS : <a href=\"" . base_url('ds/detail/' . $dsId) . "\">Cliquez ici</a></p><br>"
+            . "Lien vers le DS : <a href=\"" . esc(base_url('ds/detail/' . $dsId)) . "\">Cliquez ici</a></p><br>"
             . "<p>Les participants aux rattrapages sont :</p><br>";
 
         foreach ($absents as $studentCode => $value) {
-            $message .= "<p> - " . $this->studentModel->getNameByCode($studentCode) . "</p><br>";
+            $message .= "<p> - " . esc($this->studentModel->getNameByCode($studentCode)) . "</p><br>";
         }
+
         $message .= "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
 
         $this->emailController->sendMail($this->teacherModel->getEmailByCode($teacherCode), 'Nouveau DS Ajouté', $message);
@@ -376,16 +379,16 @@ class DS extends BaseController
         $this->dsModel->setEtat($id, $etatInitial);
 
         $teacherNom = $teacher ? $teacher['nom'] : $ds['enseignant_nom'];
-        $message ="<p>Bonjour " . $teacherNom . ",</p>"
-            . "<p>Le DS prévu le " . $ds['date_ds'] . " a été modifié.</p>"
+        $message = "<p>Bonjour " . esc($teacherNom) . ",</p>"
+            . "<p>Le DS prévu le " . esc($ds['date_ds']) . " a été modifié.</p>"
             . "<p><b>Nouveaux détails de l'examen :</b><br>"
-            . "Date : " . $post['date'] . "<br>"
-            . "Type : " . $post['type'] . "<br>"
+            . "Date : " . esc($post['date']) . "<br>"
+            . "Type : " . esc($post['type']) . "<br>"
             . "Durée : " . $dureeMinutes . " minutes<br><br>"
-            . "Lien vers le DS : <a href=\"" . base_url('ds/detail/' . $id) . "\">Cliquez ici</a></p><br>"
+            . "Lien vers le DS : <a href=\"" . esc(base_url('ds/detail/' . $id)) . "\">Cliquez ici</a></p><br>"
             . "<p>Les participants aux rattrapages sont :</p><br>";
         foreach ($absents as $studentCode => $value) {
-            $message .= "<p> - " . $this->studentModel->getNameByCode($studentCode) . "</p><br>";
+            $message .= "<p> - " . esc($this->studentModel->getNameByCode($studentCode)) . "</p><br>";
         }
         $message .= "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
 

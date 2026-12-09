@@ -213,22 +213,17 @@ class Auth extends BaseController
             'reset_expires' => $expires->toDateTimeString(),
         ]);
 
-        $emailService = Services::email();
-
         $resetLink = site_url('reinitialiser/' . $token);
 
-        $emailService->setTo($user['email']);
-        $emailService->setSubject('Réinitialisation de votre mot de passe');
-        $emailService->setMessage(
-            'Bonjour ' . esc($user['prenom']) . ' ' . esc($user['nom']) . ",<br><br>" .
-            'Vous avez demandé la réinitialisation de votre mot de passe.<br>' .
-            'Cliquez sur le lien ci-dessous (valable 1 heure) :<br><br>' .
-            '<a href="' . $resetLink . '">Réinitialiser mon mot de passe</a><br><br>' .
-            "Si vous n\'êtes pas à l\'origine de cette demande, ignorez ce message."
-        );
+        $message = 'Bonjour ' . esc($user['prenom']) . ' ' . esc($user['nom']) . ',<br><br>'
+            . 'Vous avez demandé la réinitialisation de votre mot de passe.<br>'
+            . 'Cliquez sur le lien ci-dessous (valable 1 heure) :<br><br>'
+            . '<a href="' . $resetLink . '">Réinitialiser mon mot de passe</a><br><br>'
+            . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.";
 
-        if (! $emailService->send()) {
+        $mailer = new \App\Libraries\Mailer();
 
+        if (! $mailer->sendMail($user['email'], 'Réinitialisation de votre mot de passe', $message)) {
             return view('auth/forgot_password', [
                 'error' => 'Erreur lors de l’envoi de l’email de réinitialisation.',
             ]);

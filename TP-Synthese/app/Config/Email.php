@@ -33,13 +33,12 @@ class Email extends BaseConfig
     /**
      * SMTP Username
      */
-    public string $SMTPUser = 'mysgrds.supp@gmail.com';
+    public string $SMTPUser = '';
 
     /**
      * SMTP Password
      */
-    /*public string $SMTPPass = 'pkib vazs fehx gwzh';*/
-    public string $SMTPPass = 'jgmhoopvnjqdqogd';
+    public string $SMTPPass = '';
 
     /**
      * SMTP Port

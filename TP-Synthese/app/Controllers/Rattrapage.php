@@ -11,6 +11,7 @@ use App\Models\RattrapageModel;
 use App\Models\SemestersModel;
 use App\Models\RessourceModel;
 use App\Controllers\AuthController;
+use App\Libraries\Mailer;
 
 class Rattrapage extends BaseController
 {
@@ -36,7 +37,7 @@ class Rattrapage extends BaseController
         $this->resourceModel = new RessourceModel();
         $this->absenceModel = new AbsentModel();
         $this->authController = new Auth();
-        $this->emailControl = new MailController();
+        $this->emailControl = new Mailer();
 
         session()->set('role', $this->teacherModel->getRole());
     }
