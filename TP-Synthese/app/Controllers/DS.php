@@ -161,6 +161,26 @@ class DS extends BaseController
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
+        $notification = $this->request->getPost('notification_students');
+
+        if($notification == 1)
+        {
+            $students = $this->studentModel->getAllStudents();
+
+            foreach ($students as $student)
+            {
+                $email = $student['email'];
+
+                $subject = 'Notification de l\'ajout d\'un DS';
+                
+                $message = "<p>Bonjour " . $student['prenom'] . ",</p>"
+                    . "<p>Un nouveau DS a été ajouté. Veuillez consulter votre espace étudiant pour plus de détails.</p>"
+                    . "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
+
+                $this->emailController->sendMail($email, $subject, $message);
+            } 
+        }
+
         $validSemesters = $this->semesterModel->getAllSemesterCodes();
         $validResources = $this->resourceModel->getAllResourceCodes();
         $validTeachers = $this->teacherModel->getAllTeacherCodes(); // récupère les codes, pas les noms

@@ -157,6 +157,12 @@ MySGRDS | Ajout d'un DS
         </div>
     </div>
 
+    <!-- Option notifier les étudiants de l'ajout ou la modification d'un DS -->
+    <div class="notif-etudiant">
+        <label for="notify_students">Notifier les étudiants par e-mail</label>
+        <?php echo form_checkbox('notify_students', '1', set_checkbox('notify_students', '1', isset($notify_students) && $notify_students), 'id="notify_students"'); ?>
+    </div>
+
     <!-- Bouton Submit -->
     <div class="submit-container">
         <?php echo form_submit('submit', '+ Ajouter le DS', 'class="btn-submit"'); ?>

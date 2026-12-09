@@ -146,6 +146,13 @@ MySGRDS | Modifier DS
         </div>
     </div>
 
+    <!-- Option notifier les étudiants de la modification d'un DS -->
+    <div class="notif-etudiant">
+        <label for="notify_students">Notifier les étudiants par e-mail</label>
+        <?php echo form_checkbox('notify_students', '1', set_checkbox('notify_students', '1', isset($notify_students) && $notify_students), 'id="notify_students"'); ?>
+    </div>
+
+
     <!-- Boutons -->
     <div class="action-buttons" style="justify-content: space-between;">
         <a href="<?= base_url('ds/detail/' . $ds['id_ds']) ?>" class="btn-action btn-refuse" style="background-color: #6c757d; box-shadow: -4px -4px 0 #495057;">
