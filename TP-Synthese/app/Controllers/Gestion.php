@@ -105,9 +105,7 @@ class Gestion extends BaseController
         ];
 
         if (! $this->validate($rules)) {
-            return view('gestion/ajouter_enseignant', [
-                'validation' => $this->validator,
-            ]);
+            return redirect()->back()->withInput();
         }
 
         $this->teacherModel->insert([
@@ -136,7 +134,6 @@ class Gestion extends BaseController
 
         return view('gestion/modifier_enseignant', [
             'teacher'    => $teacher,
-            'validation' => session()->getFlashdata('validation'),
         ]);
     }
 
@@ -165,7 +162,6 @@ class Gestion extends BaseController
 
         if (! $this->validate($rules)) {
             return redirect()->to(site_url('gestion/enseignants/modifier/' . rawurlencode($code)))
-                             ->with('validation', $this->validator)
                              ->withInput();
         }
 
@@ -447,7 +443,6 @@ class Gestion extends BaseController
         return view('gestion/modifier_etudiant', [
             'student'    => $student,
             'semesters'  => $semesters,
-            'validation' => session()->getFlashdata('validation'),
         ]);
     }
 
@@ -472,7 +467,6 @@ class Gestion extends BaseController
 
         if (! $this->validate($rules)) {
             return redirect()->to(site_url('gestion/etudiants/modifier/' . rawurlencode($code)))
-                             ->with('validation', $this->validator)
                              ->withInput();
         }
 

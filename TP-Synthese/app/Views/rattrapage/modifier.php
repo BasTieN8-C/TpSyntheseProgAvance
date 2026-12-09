@@ -99,7 +99,7 @@ MySGRDS | Modifier Rattrapage
                         'class' => 'form-input',
                         'value' => set_value('room', $rattrapage['salle']),
                         'required' => true,
-                        'maxlength' => 3
+                        'maxlength' => 10
                     ]); ?>
                     <?= validation_show_error('room') ?>
                 </div>

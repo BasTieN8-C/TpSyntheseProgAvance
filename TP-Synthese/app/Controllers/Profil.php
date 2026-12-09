@@ -31,7 +31,6 @@ class Profil extends BaseController
 
         $data = [
             'user'       => $user,
-            'validation' => session()->getFlashdata('validation'),
             'error'      => session()->getFlashdata('error'),
             'message'    => session()->getFlashdata('message'),
         ];
@@ -54,7 +53,6 @@ class Profil extends BaseController
 
         $data = [
             'user'       => $user,
-            'validation' => session()->getFlashdata('validation'),
             'error'      => session()->getFlashdata('error'),
             'message'    => session()->getFlashdata('message'),
         ];
@@ -91,10 +89,7 @@ class Profil extends BaseController
         }
 
         if (! $this->validate($rules)) {
-            return redirect()
-                ->to(site_url('profil/modifier'))
-                ->with('validation', $this->validator)
-                ->withInput();
+            return redirect()->to(site_url('profil/modifier'))->withInput();
         }
 
         $updateData = [
@@ -166,7 +161,7 @@ class Profil extends BaseController
         ];
 
         if (! $this->validate($rules, $messages)) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+            return redirect()->back()->withInput();
         }
 
         $model = new TeachersModel();
@@ -226,9 +221,7 @@ class Profil extends BaseController
         ];
 
         if (! $this->validate($rules)) {
-            return view('profil/creer_enseignant', [
-                'validation' => $this->validator
-            ]);
+            return redirect()->back()->withInput();
         }
 
         $model = new TeachersModel();

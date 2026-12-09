@@ -28,11 +28,7 @@ MySGRDS | Modification mot de passe
         </div>
     <?php endif; ?>
 
-    <?php if (session()->getFlashdata('errors')): ?>
-        <div class="alert alert-danger">
-            <?= implode('<br>', esc(session()->getFlashdata('errors'))) ?>
-        </div>
-    <?php endif; ?>
+    <?= validation_list_errors() ?>
 
     <?php if (session()->getFlashdata('message')): ?>
         <div class="alert alert-success">

@@ -6,8 +6,8 @@
     <h1 class="logo-text">Ajouter un Enseignant</h1>
     <p class="subtitle">Le mot de passe sera : <strong>changeme123</strong></p>
 
-    <?php if (isset($validation)) : ?>
-        <div class="alert-error"><?= $validation->listErrors(); ?></div>
+    <?php if (validation_errors() !== []) : ?>
+        <div class="alert-error"><?= validation_list_errors() ?></div>
     <?php endif; ?>
 
     <?= form_open('profil/sauvegarder-enseignant'); ?>

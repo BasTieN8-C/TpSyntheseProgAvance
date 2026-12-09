@@ -144,8 +144,6 @@ class DS extends BaseController
         $data['resource'] = [$selectedResource];
         $data['teacher'] = [array_key_first($data['teachers']) ?? ''];
         $data['type'] = [array_key_first($data['types']) ?? ''];
-        
-        $data['validation'] = \Config\Services::validation();
 
         return view('ds/ajout', $data);
     }
@@ -177,8 +175,8 @@ class DS extends BaseController
             'duration' => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]'
         ];
 
-        if (!$this->validate($rules)) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput();
         }
 
         $semesterCode = $this->request->getPost('semester');
@@ -277,7 +275,6 @@ class DS extends BaseController
         $data['ds'] = $ds;
         $data['teachers'] = $this->teacherModel->getTeachersCodeDropdown();
         $data['types'] = ['MACHINE' => 'Machine', 'ORAL' => 'Oral', 'PAPIER' => 'Papier'];
-        $data['validation'] = \Config\Services::validation();
 
         return view('ds/modifier', $data);
     }
@@ -311,20 +308,8 @@ class DS extends BaseController
             'duration' => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]'
         ];
 
-        if (!$this->validate($rules)) {
-            $dsDetails = $this->dsModel->getDsWithDetails($id);
-            $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
-            $keyword = $this->request->getGet('keyword') ?? '';
-
-            $data['students'] = $this->studentModel->getStudentsWithAbsenceForDsBySemester($dsDetails['semestre_code'], $id, $perPage, $keyword);
-            $data['pager'] = $this->studentModel->pager;
-            $data['keyword'] = $keyword;
-            $data['ds'] = $dsDetails;
-            $data['teachers'] = $this->teacherModel->getTeachersCodeDropdown();
-            $data['types'] = ['MACHINE' => 'Machine', 'ORAL' => 'Oral', 'PAPIER' => 'Papier'];
-            $data['validation'] = $this->validator;
-
-            return view('ds/modifier', $data);
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput();
         }
 
         $post = $this->request->getPost();

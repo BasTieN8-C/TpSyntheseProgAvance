@@ -23,29 +23,27 @@ MySGRDS | Ajouter un enseignant
         <h2 class="section-title">Ajouter un enseignant</h2>
         <p class="text-center mb-3">Mot de passe initial : <strong>changeme123</strong></p>
 
-        <?php if (isset($validation)): ?>
-            <div class="alert alert-danger"><?= $validation->listErrors() ?></div>
-        <?php endif; ?>
+        <?= validation_list_errors() ?>
 
         <?= form_open('gestion/enseignants/sauvegarder') ?>
             <div class="form-group">
                 <label for="code">Identifiant (Code enseignant)</label>
-                <input type="text" name="code" id="code" class="form-input" value="<?= esc(set_value('code')) ?>" required placeholder="Ex: en000001">
+                <input type="text" name="code" id="code" class="form-input" value="<?= set_value('code') ?>" required placeholder="Ex: en000001">
             </div>
 
             <div class="form-group">
                 <label for="nom">Nom</label>
-                <input type="text" name="nom" id="nom" class="form-input" value="<?= esc(set_value('nom')) ?>" required>
+                <input type="text" name="nom" id="nom" class="form-input" value="<?= set_value('nom') ?>" required>
             </div>
 
             <div class="form-group">
                 <label for="prenom">Prénom</label>
-                <input type="text" name="prenom" id="prenom" class="form-input" value="<?= esc(set_value('prenom')) ?>" required>
+                <input type="text" name="prenom" id="prenom" class="form-input" value="<?= set_value('prenom') ?>" required>
             </div>
 
             <div class="form-group">
                 <label for="email">Email</label>
-                <input type="email" name="email" id="email" class="form-input" value="<?= esc(set_value('email')) ?>" required>
+                <input type="email" name="email" id="email" class="form-input" value="<?= set_value('email') ?>" required>
             </div>
 
             <div class="form-group">

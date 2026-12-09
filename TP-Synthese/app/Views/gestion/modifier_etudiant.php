@@ -27,9 +27,7 @@ MySGRDS | Modifier un étudiant
             <div class="alert alert-danger"><?= esc(session()->getFlashdata('error')) ?></div>
         <?php endif; ?>
 
-        <?php if (isset($validation)): ?>
-            <div class="alert alert-danger"><?= $validation->listErrors() ?></div>
-        <?php endif; ?>
+        <?= validation_list_errors() ?>
 
         <?= form_open('gestion/etudiants/modifier/' . rawurlencode($student['code'])) ?>
             <div class="form-group">
@@ -39,22 +37,22 @@ MySGRDS | Modifier un étudiant
 
             <div class="form-group">
                 <label for="nom">Nom</label>
-                <input type="text" name="nom" id="nom" class="form-input" value="<?= esc(set_value('nom', $student['nom'])) ?>" required>
+                <input type="text" name="nom" id="nom" class="form-input" value="<?= set_value('nom', $student['nom']) ?>" required>
             </div>
 
             <div class="form-group">
                 <label for="prenom">Prénom</label>
-                <input type="text" name="prenom" id="prenom" class="form-input" value="<?= esc(set_value('prenom', $student['prenom'])) ?>" required>
+                <input type="text" name="prenom" id="prenom" class="form-input" value="<?= set_value('prenom', $student['prenom']) ?>" required>
             </div>
 
             <div class="form-group">
                 <label for="email">Email</label>
-                <input type="email" name="email" id="email" class="form-input" value="<?= esc(set_value('email', $student['email'])) ?>" required>
+                <input type="email" name="email" id="email" class="form-input" value="<?= set_value('email', $student['email']) ?>" required>
             </div>
 
             <div class="form-group">
                 <label for="classe">Classe</label>
-                <input type="text" name="classe" id="classe" class="form-input" value="<?= esc(set_value('classe', $student['classe'])) ?>" required>
+                <input type="text" name="classe" id="classe" class="form-input" value="<?= set_value('classe', $student['classe']) ?>" required>
             </div>
 
             <div class="form-group">
