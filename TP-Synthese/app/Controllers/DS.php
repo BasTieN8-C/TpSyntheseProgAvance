@@ -264,7 +264,7 @@ class DS extends BaseController
         $ds = $this->dsModel->getDsWithDetails($id);
 
         if (!$ds) {
-            return redirect()->to('DS')->with('error', 'DS non trouvé');
+            return redirect()->to('ds')->with('error', 'DS non trouvé');
         }
 
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
@@ -298,7 +298,7 @@ class DS extends BaseController
         $ds = $this->dsModel->getDsWithDetails($id);
 
         if (!$ds) {
-            return redirect()->to('DS')->with('error', 'DS non trouvé');
+            return redirect()->to('ds')->with('error', 'DS non trouvé');
         }
 
         $rules = [
@@ -377,22 +377,6 @@ class DS extends BaseController
         return redirect()->to('ds/detail/' . $id)->with('success', 'DS modifié avec succès');
     }
 
-    /**
-     * Valider un rattrapage pour un DS
-     */
-    public function validerRattrapage($id)
-    {
-
-        if ($this->authController->isConnected()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if ($this->authController->isENS()) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-        // TODO: Implémenter la validation de rattrapage
-        return redirect()->to('ds/detail/' . $id)->with('success', 'Rattrapage validé');
-    }
 
     /**
      * Refuser un rattrapage pour un DS
@@ -400,7 +384,7 @@ class DS extends BaseController
     public function refuserRattrapage($id)
     {
         if ($this->authController->isConnected()) {
-            return redirect()->to('login')->with('error', 'Vous n\'êtes pas connecté.');
+            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
         if ($this->authController->isENS()) {

@@ -15,7 +15,6 @@ $routes->get('deconnecter', 'Auth::logout');
 
 // Profile
 $routes->get('profil', 'Profil::index');
-$routes->post('profil', 'Profil::update');
 
 $routes->get('profil/modifier', 'Profil::edit');
 $routes->post('profil/mettre-a-jour', 'Profil::update');
@@ -43,7 +42,6 @@ $routes->get('ds', 'DS::index');
 $routes->get('ds/ajouter', 'DS::ajout');
 $routes->post('ds/sauvegarder', 'DS::save');
 $routes->get('ds/detail/(:num)', 'DS::detail/$1');
-$routes->get('ds/valider/(:num)', 'DS::validerRattrapage/$1');
 $routes->get('ds/refuser/(:num)', 'DS::refuserRattrapage/$1');
 $routes->get('ds/modifier/(:num)', 'DS::modifier/$1');
 $routes->post('ds/modifier/(:num)', 'DS::update/$1');
