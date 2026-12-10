@@ -77,14 +77,12 @@ MySGRDS | DS
 				</tr>
 			</thead>
 			<tbody>
-				<?php if ( empty($dsList) ): ?>
-					<td>0</td>
-					<td>0</td>
-					<td>0</td>
-					<td>0</td>
-					<td>0</td>
-					<td>0</td>
-					<td>0</td>
+				<?php if (empty($dsList)): ?>
+					<tr>
+						<?php for ($i = 0; $i < 7; $i++): ?>
+							<td>0</td>
+						<?php endfor; ?>
+					</tr>
 				<?php endif; ?>
 
 				<?php if (!empty($dsList)): ?>
@@ -96,11 +94,7 @@ MySGRDS | DS
 					<?php $dateMin = min($dates); ?>
 					<?php $dateMax = max($dates); ?>
 
-					<?php $dates = array_column($dsList, 'date_ds'); ?>
-					<?php $dateMin = min($dates); ?>
-					<?php $dateMax = max($dates); ?>
-
-					<?php $duree = array_column($dsList, 'duree_minutes'); ?>
+					<?php $duree = array_column($dsList, 'duree_formatee'); ?>
 					<?php $dureeMin = min($duree); ?>
 					<?php $dureeMax = max($duree); ?>
 
@@ -156,8 +150,8 @@ MySGRDS | DS
 						</td>
 
 						<td>
-							<?= esc( intdiv($dureeMin, 60) ) . 'h' . esc( $dureeMin % 60 ) . ' - ' ?>
-							<?= esc( intdiv($dureeMax, 60) ) . 'h' . esc( $dureeMax % 60 ) ?>
+							<?= esc(substr($dureeMin, 0, 5)) . ' - ' ?>
+							<?= esc(substr($dureeMax, 0, 5)) ?>
 						</td>
 
 						<td>
@@ -253,7 +247,6 @@ MySGRDS | DS
 			<?= $pager->links('default', 'default_full') ?>
 		</div>
 	</div>
-
 </div>
 
 <?= $this->endSection() ?>
