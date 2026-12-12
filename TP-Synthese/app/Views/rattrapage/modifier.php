@@ -191,12 +191,15 @@ MySGRDS | Modifier Rattrapage
             <a href="<?= base_url('rattrapage/detail/' . $rattrapage['id_rattrapage']) ?>" class="btn-action btn-refuse" style="background-color: #6c757d; box-shadow: -4px -4px 0 #495057;">
                 <span class="btn-icon">←</span> Annuler
             </a>
-            <a href="<?= base_url('rattrapage/refuser/' . $rattrapage['id_rattrapage']) ?>" 
-               class="btn-action btn-refuse" 
+            <?php // Bouton dans le formulaire de modification : il l'envoie (avec son jeton CSRF) vers l'action d'annulation ?>
+            <button type="submit"
+               formaction="<?= site_url('rattrapage/refuser/' . $rattrapage['id_rattrapage']) ?>"
+               formnovalidate
+               class="btn-action btn-refuse"
                style="background-color: #dc3545; box-shadow: -4px -4px 0 #c82333;"
                onclick="return confirm('Êtes-vous sûr de vouloir annuler ce rattrapage ?');">
                 <span class="btn-icon">x</span> Annuler le rattrapage
-            </a>
+            </button>
         </div>
         <?php echo form_submit('submit', '✓ Enregistrer les modifications', 'class="btn-action btn-validate"'); ?>
     </div>

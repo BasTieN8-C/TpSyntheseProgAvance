@@ -120,9 +120,11 @@ MySGRDS | Visionner DS
     <!-- Boutons d'action -->
     <?php if ($role === 'ENS'): ?>
         <div class="action-buttons">
-            <a href="<?= base_url('ds/refuser/' . $ds['id_ds']) ?>" class="btn-action btn-refuse">
-                <span class="btn-icon">✕</span> Refuser le rattrapage
-            </a>
+            <?= form_open('ds/refuser/' . $ds['id_ds']) ?>
+                <button type="submit" class="btn-action btn-refuse">
+                    <span class="btn-icon">✕</span> Refuser le rattrapage
+                </button>
+            <?= form_close() ?>
             <a href="<?= base_url('rattrapage/ajouter/' . $ds['id_ds']) ?>" class="btn-action btn-validate">
                 <span class="btn-icon">✓</span> Valider le rattrapage
             </a>

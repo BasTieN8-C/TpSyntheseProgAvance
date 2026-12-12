@@ -14,7 +14,7 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('/', 'Auth::login');
 $routes->get('connecter', 'Auth::login');
 $routes->post('connecter', 'Auth::doLogin');
-$routes->get('deconnecter', 'Auth::logout');
+$routes->post('deconnecter', 'Auth::logout');
 
 // Mot de passe oublié
 $routes->get('mot-de-passe-oublie', 'Auth::forgotPassword');
@@ -43,7 +43,7 @@ $routes->group('ds', static function ($routes) {
     $routes->get('ajouter', 'DS::ajout');
     $routes->post('sauvegarder', 'DS::save');
     $routes->get('detail/(:num)', 'DS::detail/$1');
-    $routes->get('refuser/(:num)', 'DS::refuserRattrapage/$1');
+    $routes->post('refuser/(:num)', 'DS::refuserRattrapage/$1');
     $routes->get('modifier/(:num)', 'DS::modifier/$1');
     $routes->post('modifier/(:num)', 'DS::update/$1');
 
@@ -63,7 +63,7 @@ $routes->group('rattrapage', static function ($routes) {
     $routes->get('detail/(:num)', 'Rattrapage::detail/$1');
     $routes->get('modifier/(:num)', 'Rattrapage::modifier/$1');
     $routes->post('modifier/(:num)', 'Rattrapage::update/$1');
-    $routes->get('refuser/(:num)', 'Rattrapage::refuser/$1');
+    $routes->post('refuser/(:num)', 'Rattrapage::refuser/$1');
 });
 
 // -------------------------------------------------------------------

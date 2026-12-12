@@ -22,12 +22,12 @@
     </select>
 </div>
 
-<form method="post" action="<?= site_url('profil/update-ressources') ?>" id="resources-form">
+<?= form_open('profil/update-ressources', ['id' => 'resources-form']) ?>
     <ul id="resources-list">
         <!-- Ressources chargées dynamiquement par JS -->
     </ul>
     <button type="submit" class="btn btn-primary">Enregistrer</button>
-</form>
+<?= form_close() ?>
 
 <script>
     const teacherResources = <?= json_encode($teacherResources) ?>;

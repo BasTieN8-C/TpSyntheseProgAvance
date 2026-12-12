@@ -176,17 +176,6 @@ a {
     margin-bottom: 5px;
 }
 
-tr.remember-row {
-    display: flex;
-    align-items: center;
-    width: auto;
-}
-
-tr.remember-row th,
-tr.remember-row td {
-    width: auto;
-}
-
 tr.inline-fields-row {
     display: flex;
     gap: 15px;

@@ -30,10 +30,6 @@
                     <a href="<?= site_url('mot-de-passe-oublie') ?>">Mot de passe oublié</a>
                 </td>
             </tr>
-            <tr class="remember-row">
-                <th>Se souvenir de moi :</th>
-                <td><?= form_checkbox('remember', '1', set_checkbox('remember', '1', false), 'id="remember"'); ?></td>
-            </tr>
             <tr>
                 <td colspan="2"><?= form_submit('connexion', 'Connexion'); ?></td>
             </tr>

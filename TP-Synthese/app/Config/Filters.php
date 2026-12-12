@@ -73,7 +73,7 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            // 'csrf',
+            'csrf', // jeton CSRF vérifié sur toutes les requêtes POST
             // 'invalidchars',
         ],
         'after' => [

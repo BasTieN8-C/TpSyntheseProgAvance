@@ -28,11 +28,11 @@ class Auth extends BaseController
     }
 
     /**
-     * Page de login + auto-login via cookie remember_code
+     * Page de connexion
      */
     public function login()
     {
-        helper(['form', 'cookie']);
+        helper('form');
 
         $session = session();
 
@@ -43,22 +43,6 @@ class Auth extends BaseController
                 return redirect()->to(site_url($redirectUrl));
             }
             return redirect()->to(site_url('rattrapage'));
-        }
-
-        // Auto-login via cookie "remember_code"
-        $rememberCode = get_cookie('remember_code');
-        if ($rememberCode) {
-            $model = new TeachersModel();
-            $user  = $model->where('code', $rememberCode)->first();
-
-            if ($user) {
-                $this->startSessionForUser($user);
-                $redirectUrl = session()->getTempdata('redirect_after_login');
-                if ($redirectUrl) {
-                    return redirect()->to(site_url($redirectUrl));
-                }
-                return redirect()->to(site_url('rattrapage'));
-            }
         }
 
         // Simple affichage du formulaire
@@ -73,7 +57,7 @@ class Auth extends BaseController
      */
     public function doLogin()
     {
-        helper(['form', 'cookie']);
+        helper('form');
 
         $rules = [
             'username' => 'required',
@@ -86,7 +70,6 @@ class Auth extends BaseController
 
         $username = $this->request->getPost('username');
         $password = $this->request->getPost('password');
-        $remember = $this->request->getPost('remember');
 
         $model = new TeachersModel();
 
@@ -104,25 +87,6 @@ class Auth extends BaseController
 
         // OK → session
         $this->startSessionForUser($user);
-
-        // "Se souvenir de moi"
-        if ($remember) {
-            setcookie(
-                'remember_code',
-                $user['code'],
-                [
-                    'expires'  => time() + (60 * 60 * 24 * 30),
-                    'path'     => '/',
-                    'domain'   => '',
-                    'secure'   => false,
-                    'httponly' => true,
-                    'samesite' => 'Lax',
-                ]
-            );
-        } else {
-            // Supprimer le cookie
-            setcookie('remember_code', '', time() - 3600, '/');
-        }
 
         // Redirection intelligente après login
         $redirectUrl = session()->getTempdata('redirect_after_login');
@@ -265,11 +229,10 @@ class Auth extends BaseController
     }
 
     /**
-     * Déconnexion
+     * Déconnexion (POST protégé par le jeton CSRF)
      */
     public function logout()
     {
-        setcookie('remember_code', '', time() - 3600, '/');
         session()->destroy();
 
         return redirect()->to('/connecter');
