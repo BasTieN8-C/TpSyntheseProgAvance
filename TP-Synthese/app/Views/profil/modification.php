@@ -23,14 +23,11 @@ MySGRDS | Modification Compte
 
         <div class="compte-left">
             <div class="profile-photo-block">
-                <?php if (!empty($user['photo'])) : ?>
-                    <img src="<?= base_url($user['photo']); ?>" alt="Profil" class="profile-photo-round">
-                <?php else : ?>
-                    <img src="https://via.placeholder.com/180" alt="Profil" class="profile-photo-round">
-                <?php endif; ?>
+                <?php $photoPath = !empty($user['photo']) ? $user['photo'] : 'assets/images/default.png'; ?>
+                <img src="<?= esc(base_url($photoPath), 'attr') ?>" alt="Profil" class="profile-photo-round">
 
                 <div class="photo-input-group">
-                    <?php echo form_upload('photo', '', 'id="photo"'); ?>
+                    <?php echo form_upload('photo', '', 'id="photo" accept=".jpg,.jpeg,.png"'); ?>
 
                     <?php
                     echo form_label('Changer la photo', 'photo', [
@@ -38,7 +35,16 @@ MySGRDS | Modification Compte
                     ]);
                     ?>
                     <?= validation_show_error('photo') ?>
-                    <p class="photo-help-text"><small>Max 2 Mo (JPG, PNG)</small></p>
+                    <p class="photo-help-text"><small>Taille maximale : 2 Mo (JPG, JPEG, PNG)</small></p>
+
+                    <?php if (!empty($user['photo'])) : ?>
+                        <!-- Formulaire imbriqué impossible : le bouton envoie ce formulaire vers une autre action -->
+                        <button type="submit" formaction="<?= site_url('profil/supprimer-photo') ?>" formnovalidate
+                                class="btn-action btn-secondary btn-photo"
+                                onclick="return confirm('Supprimer votre photo de profil ?');">
+                            Supprimer la photo
+                        </button>
+                    <?php endif; ?>
                 </div>
             </div>
 

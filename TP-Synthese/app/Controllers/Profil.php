@@ -7,6 +7,9 @@ use App\Models\TeachersModel;
 use App\Models\RessourceModel;
 class Profil extends BaseController
 {
+    /** Dossier (dans public/) où sont rangées les photos de profil */
+    private const DOSSIER_PHOTOS = 'uploads/photos/';
+
     public function __construct()
     {
         helper(['form', 'html']);
@@ -65,10 +68,12 @@ class Profil extends BaseController
         $hasPhoto = $file && $file->isValid() && ! $file->hasMoved();
         
         if ($hasPhoto) {
+            // Fichier valide, image jpg/jpeg/png uniquement, 2 Mo maximum
             $rules['photo'] = 'uploaded[photo]'
                 . '|max_size[photo,2048]'
                 . '|is_image[photo]'
-                . '|mime_in[photo,image/jpg,image/jpeg,image/png,image/webp]';
+                . '|ext_in[photo,jpg,jpeg,png]'
+                . '|mime_in[photo,image/jpg,image/jpeg,image/png]';
         }
 
         if (! $this->validate($rules)) {
@@ -82,21 +87,23 @@ class Profil extends BaseController
         ];
 
         if ($hasPhoto) {
-            
-            $uploadPath = FCPATH . 'assets/images/profil'; 
+            $uploadPath = FCPATH . self::DOSSIER_PHOTOS;
 
             if (! is_dir($uploadPath)) {
                 mkdir($uploadPath, 0775, true);
             }
 
-            $newName = $code . '.' . $file->getExtension();
-            
-            $file->move($uploadPath, $newName, true);
-            
-            $relativePath = 'assets/images/profil/' . $newName;
+            // Nom unique généré par CodeIgniter pour éviter les doublons
+            $newName = $file->getRandomName();
+            $file->move($uploadPath, $newName);
+
+            // L'ancienne photo n'est plus utilisée : on la supprime du serveur
+            $this->supprimerFichierPhoto($user['photo'] ?? null);
+
+            $relativePath = self::DOSSIER_PHOTOS . $newName;
 
             $updateData['photo'] = $relativePath;
-            
+
             $session->set('photo', $relativePath);
         }
         
@@ -112,6 +119,41 @@ class Profil extends BaseController
         $session->setFlashdata('message', 'Votre profil a été mis à jour avec succès.');
 
         return redirect()->to(site_url('profil'));
+    }
+
+    /**
+     * Supprime la photo de profil : fichier effacé du serveur et colonne photo remise à NULL
+     */
+    public function supprimerPhoto()
+    {
+        $session = session();
+        $code    = $session->get('code');
+        $model   = new TeachersModel();
+        $user    = $model->find($code);
+
+        $this->supprimerFichierPhoto($user['photo'] ?? null);
+
+        $model->update($code, ['photo' => null]);
+        $session->set('photo', null);
+
+        return redirect()->to(site_url('profil'))->with('message', 'Votre photo de profil a été supprimée.');
+    }
+
+    /**
+     * Supprime le fichier d'une photo s'il existe.
+     * Seuls les fichiers du dossier uploads/photos peuvent être supprimés.
+     */
+    private function supprimerFichierPhoto(?string $photo): void
+    {
+        if (empty($photo)) {
+            return;
+        }
+
+        $chemin = FCPATH . self::DOSSIER_PHOTOS . basename($photo);
+
+        if (is_file($chemin)) {
+            unlink($chemin);
+        }
     }
 
     public function change_password()

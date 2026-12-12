@@ -21,7 +21,7 @@ MySGRDS | Page Compte
         <div class="compte-left">
             <div class="profile-photo-block">
                 <?php
-                $photoPath = !empty($user['photo']) ? base_url($user['photo']) : 'https://via.placeholder.com/180';
+                $photoPath = base_url(!empty($user['photo']) ? $user['photo'] : 'assets/images/default.png');
                 echo img([
                     'src'   => esc($photoPath, 'attr'),
                     'alt'   => 'Profil',

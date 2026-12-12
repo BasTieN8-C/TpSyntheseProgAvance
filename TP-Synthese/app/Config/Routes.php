@@ -37,6 +37,7 @@ $routes->group('profil', ['filter' => 'filtreAuth'], static function ($routes) u
     $routes->get('/', 'Profil::index');
     $routes->get('modifier', 'Profil::edit');
     $routes->post('mettre-a-jour', 'Profil::update');
+    $routes->post('supprimer-photo', 'Profil::supprimerPhoto');
     $routes->get('modifier-mot-de-passe', 'Profil::change_password');
     $routes->post('sauvegarder', 'Profil::save_password');
     $routes->get('gestion-ressources', 'Profil::gestionRessources', $filtreENS);

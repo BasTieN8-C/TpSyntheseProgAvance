@@ -60,7 +60,7 @@ $userName      = (string) $session->get('nom');
                 <a class="btn btn-custom-profile" href="<?= base_url('profil') ?>">
                     <?php
                     $photoUrl = $session->get('photo');
-                    $finalUrl = !empty($photoUrl) ? base_url($photoUrl) : 'https://cdn-icons-png.flaticon.com/512/1946/1946429.png';
+                    $finalUrl = base_url(!empty($photoUrl) ? $photoUrl : 'assets/images/default.png');
                     ?>
                     <img class="navbar-profile-img" src="<?= esc($finalUrl, 'attr') ?>" alt="Profil" />
                 </a>
