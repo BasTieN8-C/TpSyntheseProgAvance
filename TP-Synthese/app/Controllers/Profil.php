@@ -119,6 +119,13 @@ class Profil extends BaseController
         
         $model->update($code, $updateData);
 
+        // Le layout affiche le nom depuis la session : on la garde à jour
+        $session->set([
+            'nom'    => $updateData['nom'],
+            'prenom' => $updateData['prenom'],
+            'email'  => $updateData['email'],
+        ]);
+
         $session->setFlashdata('message', 'Votre profil a été mis à jour avec succès.');
 
         return redirect()->to(site_url('profil'));
@@ -206,18 +213,21 @@ class Profil extends BaseController
         $session = session();
         $teacherCode = $session->get('code');
         $teachersModel = new TeachersModel();
-        $db = db_connect();
-        
+        $ressourceModel = new RessourceModel();
+
         $selectedResources = $this->request->getPost('resources') ?? [];
-        
-        // Supprimer anciennes associations
-        $db->table('enseignant_ressource')->where('codeenseignant', $teacherCode)->delete();
-        
-        // Ajouter nouvelles associations sélectionnées
-        foreach ($selectedResources as $resCode) {
-            $teachersModel->addResourceToTeacher($teacherCode, $resCode);
+        if (! is_array($selectedResources)) {
+            $selectedResources = [];
         }
-        
+
+        // On ne garde que des codes de ressources existants, puis le modèle
+        // remplace les associations de l'enseignant
+        $validCodes = $ressourceModel->getAllResourceCodes();
+        $teachersModel->syncResourcesForTeacher(
+            $teacherCode,
+            array_values(array_intersect($selectedResources, $validCodes))
+        );
+
         return redirect()->to(site_url('profil/gestion-ressources'))->with('message', 'Ressources mises à jour avec succès.');
     }
 }

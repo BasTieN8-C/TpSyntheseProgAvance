@@ -35,8 +35,6 @@ class DS extends BaseController
         $this->absentModel = new AbsentModel();
         $this->authController = new Auth();
         $this->emailController = new Mailer();
-        
-        session()->set('role', $this->teacherModel->getRole());
     }
 
     /**

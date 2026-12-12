@@ -23,15 +23,6 @@ class TeachersModel extends Model
                     ->findAll();
     }
 
-    public function getRole()
-    {
-        $fonction = session()->get('code');
-
-        return $this->select('fonction')
-                    ->where('code', $fonction)
-                    ->findAll();
-    }
-
     /**
      * Récupère tous les professeurs pour un dropdown
      */

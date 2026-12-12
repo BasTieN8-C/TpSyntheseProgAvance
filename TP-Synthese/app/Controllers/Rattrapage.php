@@ -37,8 +37,6 @@ class Rattrapage extends BaseController
         $this->absenceModel = new AbsentModel();
         $this->authController = new Auth();
         $this->emailControl = new Mailer();
-
-        session()->set('role', $this->teacherModel->getRole());
     }
 
     /**

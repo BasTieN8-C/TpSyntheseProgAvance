@@ -23,6 +23,7 @@ class Auth extends BaseController
             'prenom'    => $user['prenom'],
             'email'     => $user['email'],
             'fonction'  => $user['fonction'],
+            'photo'     => $user['photo'] ?? null,
         ]);
     }
 

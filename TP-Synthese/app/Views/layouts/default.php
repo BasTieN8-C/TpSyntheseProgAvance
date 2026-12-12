@@ -1,16 +1,8 @@
 <?php
-use App\Models\TeachersModel;
-$session = session();
-$userFirstName = '';
-$userName = '';
-if ($session->get('connected')) {
-    $model = new TeachersModel();
-    $user = $model->find($session->get('code'));
-    if ($user) {
-        $userFirstName = esc($user['prenom']);
-        $userName = esc($user['nom']);
-    }
-}
+// Données de l'utilisateur placées en session par le contrôleur Auth (et mises à jour par Profil)
+$session       = session();
+$userFirstName = (string) $session->get('prenom');
+$userName      = (string) $session->get('nom');
 ?>
 
 <!DOCTYPE html>
@@ -60,22 +52,14 @@ if ($session->get('connected')) {
 
                 <?php if ($userFirstName && $userName): ?>
                     <div class="navbar-profile-name" style="font-weight:600; color:#222; font-family: 'Itim', cursive; line-height: 1.2; text-align: right;">
-                        <div><?= $userFirstName ?></div>
-                        <div><?= $userName ?></div>
+                        <div><?= esc($userFirstName) ?></div>
+                        <div><?= esc($userName) ?></div>
                     </div>
                 <?php endif; ?>
 
                 <a class="btn btn-custom-profile" href="<?= base_url('profil') ?>">
                     <?php
-                    $photoUrl = session()->get('photo');
-                    if (empty($photoUrl) && session()->get('connected')) {
-                        $model = new \App\Models\TeachersModel();
-                        $user = $model->find(session()->get('code'));
-                        if (!empty($user['photo'])) {
-                            $photoUrl = $user['photo'];
-                            session()->set('photo', $photoUrl);
-                        }
-                    }
+                    $photoUrl = $session->get('photo');
                     $finalUrl = !empty($photoUrl) ? base_url($photoUrl) : 'https://cdn-icons-png.flaticon.com/512/1946/1946429.png';
                     ?>
                     <img class="navbar-profile-img" src="<?= esc($finalUrl, 'attr') ?>" alt="Profil" />
