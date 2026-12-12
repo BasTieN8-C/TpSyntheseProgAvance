@@ -38,7 +38,6 @@ class RattrapageModel extends Model
             rattrapage.duree_minutes,
             rattrapage.heure_debut,
             rattrapage.salle,
-            rattrapage.etat,
             rattrapage.type_exam,
             ressource.coderessource,
             ressource.nomressource,
@@ -47,7 +46,8 @@ class RattrapageModel extends Model
             semestre.code as semestre_code,
             ds.date_ds
         ');
-        
+        $this->select($this->etatCalcule(), false);
+
         $this->join('ds', 'ds.id_ds = rattrapage.id_ds');
         $this->join('ressource', 'ressource.coderessource = ds.coderessource');
         $this->join('enseignant', 'enseignant.code = rattrapage.code');
@@ -98,7 +98,16 @@ class RattrapageModel extends Model
     public function getRattrapageWithDetails(int $id)
     {
         $this->select('
-            rattrapage.*,
+            rattrapage.id_rattrapage,
+            rattrapage.id_ds,
+            rattrapage.code,
+            rattrapage.date_rattrapage,
+            rattrapage.duree_minutes,
+            rattrapage.heure_debut,
+            rattrapage.mail_envoye,
+            rattrapage.date_creation,
+            rattrapage.salle,
+            rattrapage.type_exam,
             ds.date_ds,
             ds.type_exam as ds_type_exam,
             ressource.coderessource,
@@ -109,7 +118,8 @@ class RattrapageModel extends Model
             semestre.id_semestre,
             semestre.code as semestre_code
         ');
-        
+        $this->select($this->etatCalcule(), false);
+
         $this->join('ds', 'ds.id_ds = rattrapage.id_ds');
         $this->join('ressource', 'ressource.coderessource = ds.coderessource');
         $this->join('enseignant', 'enseignant.code = rattrapage.code');
@@ -159,19 +169,14 @@ class RattrapageModel extends Model
         return $heures . 'h' . sprintf('%02d', $mins);
     }
 
-    public function updateEtatByDate()
+    /**
+     * État affiché d'un rattrapage, calculé à la lecture (aucune écriture lors d'un affichage).
+     * Un rattrapage prévu dont la date est passée est affiché TERMINE ;
+     * un rattrapage annulé (REFUSE) le reste.
+     */
+    private function etatCalcule(): string
     {
-        $now = date('Y-m-d');
-
-        $sql = "SELECT id_rattrapage 
-                FROM rattrapage 
-                WHERE date_rattrapage < ? AND etat != 'TERMINE'";
-
-        $query = $this->db->query($sql, [$now]);
-        $rattrapages = $query->getResultArray();
-
-        foreach ($rattrapages as $rattrapage) {
-            $this->updateEtat($rattrapage['id_rattrapage'], 'TERMINE');
-        }
+        return "CASE WHEN rattrapage.etat = 'PREVU' AND rattrapage.date_rattrapage < CURRENT_DATE
+                     THEN 'TERMINE' ELSE rattrapage.etat::text END AS etat";
     }
 }

@@ -9,8 +9,6 @@ use App\Models\RessourceModel;
 use App\Models\TeachersModel;
 use App\Models\DsModel;
 use App\Models\AbsentModel;
-use App\Controllers\Auth;
-use App\Libraries\Mailer;
 
 class DS extends BaseController
 {
@@ -20,8 +18,6 @@ class DS extends BaseController
     protected $teacherModel;
     protected $studentModel;
     protected $absentModel;
-    protected $authController;
-    protected $emailController;
 
     public function __construct()
     {
@@ -33,8 +29,6 @@ class DS extends BaseController
         $this->teacherModel = new TeachersModel();
         $this->studentModel = new StudentsModel();
         $this->absentModel = new AbsentModel();
-        $this->authController = new Auth();
-        $this->emailController = new Mailer();
     }
 
     /**
@@ -42,11 +36,9 @@ class DS extends BaseController
      */
     public function index()
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
-        $this->dsModel->updateEtatByAbsences();
-        $this->dsModel->updateEtatByRattrapageDate();
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
         
         $filters = [
@@ -74,7 +66,7 @@ class DS extends BaseController
      */
     public function detail($id = null)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             session()->setTempdata('redirect_after_login', 'ds/detail/' . $id, 300);
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
@@ -106,10 +98,10 @@ class DS extends BaseController
     public function ajout()
     {
 
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
-        if ( $this->authController->isDE() ) {
+        if (! $this->aLeRole('DE')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -152,11 +144,11 @@ class DS extends BaseController
      */
     public function save()
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
-        if ($this->authController->isDE()) {
+        if (! $this->aLeRole('DE')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -171,7 +163,7 @@ class DS extends BaseController
             'teacher'  => 'required|in_list[' . implode(',', $validTeachers) . ']',
             'date'     => 'required|valid_date',
             'type'     => 'required|in_list[' . implode(',', $validTypes) . ']',
-            'duration' => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]'
+            'duration' => 'required|regex_match[/^(?!00:00)(?:[01]\d|2[0-3]):[0-5]\d$/]'
         ];
 
         if (! $this->validate($rules)) {
@@ -220,24 +212,23 @@ class DS extends BaseController
             $this->absentModel->markAbsent($dsId, $studentCode, $isJustified);
         }
 
-        // Mail à l'enseignant (mailType = html : on échappe comme dans une vue)
-        $message = "<p>Bonjour " . esc($this->teacherModel->find($teacherCode)['prenom']) . ",</p>"
-            . "<p>Un nouveau DS a été ajouté avec succès.</p>"
-            . "<p><b>Détails de l'examen :</b><br>"
-            . "Date : " . esc($date) . "<br>"
-            . "Ressource : " . esc($resourceCode) . "<br>"
-            . "Type : " . esc($type) . "<br>"
-            . "Durée : " . $dureeMinutes . " minutes<br><br>"
-            . "Lien vers le DS : <a href=\"" . esc(base_url('ds/detail/' . $dsId)) . "\">Cliquez ici</a></p><br>"
-            . "<p>Les participants aux rattrapages sont :</p><br>";
+        // Notifications : le Service construit et envoie les e-mails
+        $notificationService = service('notification');
+        $teacher = $this->teacherModel->find($teacherCode);
+        $infosDs = [
+            'id'            => $dsId,
+            'date'          => $date,
+            'ressource'     => $resourceCode,
+            'type'          => $type,
+            'duree_minutes' => $dureeMinutes,
+        ];
 
-        foreach ($absents as $studentCode => $value) {
-            $message .= "<p> - " . esc($this->studentModel->getNameByCode($studentCode)) . "</p><br>";
-        }
-
-        $message .= "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
-
-        $this->emailController->sendMail($this->teacherModel->getEmailByCode($teacherCode), 'Nouveau DS Ajouté', $message);
+        $notificationService->notifierNouveauDs(
+            $teacher['email'],
+            $teacher['prenom'],
+            $infosDs,
+            $this->getAbsentNames($absents)
+        );
 
         $etatInitial = (count($absents) === 0) ? 'REFUSE' : 'EN ATTENTE';
         $this->dsModel->setEtat($dsId, $etatInitial);
@@ -245,17 +236,11 @@ class DS extends BaseController
         $notifyStudents = $this->request->getPost('notify_students') === '1';
         $studentNotificationsSent = true;
         if ($notifyStudents) {
-            $studentMessage = '<p>Un nouveau DS a été programmé.</p>'
-                . '<p><b>Date :</b> ' . esc($date) . '<br>'
-                . '<b>Ressource :</b> ' . esc($resourceCode) . '<br>'
-                . '<b>Type :</b> ' . esc($type) . '<br>'
-                . '<b>Durée :</b> ' . esc((string) $dureeMinutes) . ' minutes</p>'
-                . '<p><a href="' . esc(base_url('ds/detail/' . $dsId)) . '">Consulter le DS</a></p>';
-
-            $studentNotificationsSent = $this->notifyStudentsForDs(
-                (int) $semesterId,
+            $studentNotificationsSent = $notificationService->notifierEtudiantsDs(
+                $this->studentModel->getStudentsWithEmailBySemesterId((int) $semesterId),
                 'Nouveau DS programmé',
-                $studentMessage
+                'Un nouveau DS a été programmé.',
+                $infosDs
             );
         }
 
@@ -276,12 +261,12 @@ class DS extends BaseController
      */
     public function modifier($id)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
         // Vérifier si l'utilisateur est directeur des études
-        if ($this->authController->isDE()) {
+        if (! $this->aLeRole('DE')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
         $ds = $this->dsModel->getDsWithDetails($id);
@@ -309,12 +294,12 @@ class DS extends BaseController
      */
     public function update($id)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
         // Vérifier si l'utilisateur est directeur des études
-        if ($this->authController->isDE()) {
+        if (! $this->aLeRole('DE')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -330,7 +315,7 @@ class DS extends BaseController
             'teacher'  => 'required|in_list[' . implode(',', $validTeachers) . ']',
             'date'     => 'required|valid_date',
             'type'     => 'required|in_list[MACHINE,PAPIER,ORAL]',
-            'duration' => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]'
+            'duration' => 'required|regex_match[/^(?!00:00)(?:[01]\d|2[0-3]):[0-5]\d$/]'
         ];
 
         if (! $this->validate($rules)) {
@@ -376,40 +361,34 @@ class DS extends BaseController
         $etatInitial = (count($absents) === 0) ? 'REFUSE' : 'EN ATTENTE';
         $this->dsModel->setEtat($id, $etatInitial);
 
-        $teacherNom = $teacher ? $teacher['nom'] : $ds['enseignant_nom'];
-        $message = "<p>Bonjour " . esc($teacherNom) . ",</p>"
-            . "<p>Le DS prévu le " . esc($ds['date_ds']) . " a été modifié.</p>"
-            . "<p><b>Nouveaux détails de l'examen :</b><br>"
-            . "Date : " . esc($post['date']) . "<br>"
-            . "Type : " . esc($post['type']) . "<br>"
-            . "Durée : " . $dureeMinutes . " minutes<br><br>"
-            . "Lien vers le DS : <a href=\"" . esc(base_url('ds/detail/' . $id)) . "\">Cliquez ici</a></p><br>"
-            . "<p>Les participants aux rattrapages sont :</p><br>";
-        foreach ($absents as $studentCode => $value) {
-            $message .= "<p> - " . esc($this->studentModel->getNameByCode($studentCode)) . "</p><br>";
-        }
-        $message .= "<p>Cordialement,<br>L'équipe MYSGRDS.</p>";
+        // Notifications : le Service construit et envoie les e-mails
+        $notificationService = service('notification');
+        $infosDs = [
+            'id'            => $id,
+            'date'          => $post['date'],
+            'ressource'     => $ds['nomressource'],
+            'type'          => $post['type'],
+            'duree_minutes' => $dureeMinutes,
+        ];
 
         $notifyStudents = $this->request->getPost('notify_students') === '1';
         $studentNotificationsSent = true;
         if ($notifyStudents) {
-            $studentMessage = '<p>Un DS a été modifié. Voici les nouvelles informations :</p>'
-                . '<p><b>Date :</b> ' . esc($post['date']) . '<br>'
-                . '<b>Ressource :</b> ' . esc($ds['nomressource']) . '<br>'
-                . '<b>Type :</b> ' . esc($post['type']) . '<br>'
-                . '<b>Durée :</b> ' . esc((string) $dureeMinutes) . ' minutes</p>'
-                . '<p><a href="' . esc(base_url('ds/detail/' . $id)) . '">Consulter le DS</a></p>';
-
-            $studentNotificationsSent = $this->notifyStudentsForDs(
-                (int) $ds['id_semestre'],
+            $studentNotificationsSent = $notificationService->notifierEtudiantsDs(
+                $this->studentModel->getStudentsWithEmailBySemesterId((int) $ds['id_semestre']),
                 'DS modifié',
-                $studentMessage
+                'Un DS a été modifié. Voici les nouvelles informations :',
+                $infosDs
             );
         }
 
-        $this->emailController->sendMail(
+        $notificationService->notifierModificationDs(
             $this->teacherModel->getEmailByCode($teacherCode),
-            'DS Modifié',$message);
+            $teacher ? $teacher['nom'] : $ds['enseignant_nom'],
+            $ds['date_ds'],
+            $infosDs,
+            $this->getAbsentNames($absents)
+        );
 
         if ($notifyStudents && ! $studentNotificationsSent) {
             return redirect()->to('ds/detail/' . $id)->with(
@@ -421,32 +400,19 @@ class DS extends BaseController
         return redirect()->to('ds/detail/' . $id)->with('success', 'DS modifié avec succès');
     }
 
-    private function notifyStudentsForDs(int $semesterId, string $subject, string $message): bool
+    /**
+     * Noms des étudiants cochés comme absents dans le formulaire.
+     *
+     * @return string[]
+     */
+    private function getAbsentNames(array $absents): array
     {
-        $students = $this->studentModel->getStudentsWithEmailBySemesterId($semesterId);
-        if ($students === []) {
-            log_message('warning', 'Aucun étudiant trouvé pour le semestre ' . $semesterId . ' lors de la notification d’un DS.');
-            return false;
+        $names = [];
+        foreach (array_keys($absents) as $studentCode) {
+            $names[] = $this->studentModel->getNameByCode($studentCode);
         }
 
-        $allSent = true;
-        foreach ($students as $student) {
-            $email = trim((string) ($student['email'] ?? ''));
-            if ($email === '') {
-                log_message('warning', 'Adresse e-mail manquante pour l’étudiant ' . $student['code'] . '.');
-                $allSent = false;
-                continue;
-            }
-
-            $studentMessage = '<p>Bonjour ' . esc($student['prenom']) . ',</p>' . $message
-                . '<p>Cordialement,<br>L’équipe MYSGRDS.</p>';
-
-            if (! $this->emailController->sendMail($email, $subject, $studentMessage)) {
-                $allSent = false;
-            }
-        }
-
-        return $allSent;
+        return $names;
     }
 
 
@@ -455,11 +421,11 @@ class DS extends BaseController
      */
     public function refuserRattrapage($id)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
-        if ($this->authController->isENS()) {
+        if (! $this->aLeRole('ENS')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
         if (!$id) {

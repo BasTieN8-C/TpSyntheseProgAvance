@@ -68,32 +68,6 @@ class Auth extends BaseController
         ]);
     }
 
-    public function isConnected() {
-        $session = session();
-        if (!$session->get('connected')) {
-            return true;
-        }
-        return false;
-    }
-
-    public function isDE() {
-        $session = session();
-        $role = $session->get('fonction');
-        if ($role !== 'DE') {
-            return true;
-        }
-        return false;
-    }
-
-    public function isENS() {
-        $session = session();
-        $role = $session->get('fonction');
-        if ($role !== 'ENS') {
-            return true;
-        }
-        return false;
-    }
-
     /**
      * Traitement du formulaire de login
      */
@@ -209,15 +183,7 @@ class Auth extends BaseController
 
         $resetLink = site_url('reinitialiser/' . $token);
 
-        $message = 'Bonjour ' . esc($user['prenom']) . ' ' . esc($user['nom']) . ',<br><br>'
-            . 'Vous avez demandé la réinitialisation de votre mot de passe.<br>'
-            . 'Cliquez sur le lien ci-dessous (valable 1 heure) :<br><br>'
-            . '<a href="' . $resetLink . '">Réinitialiser mon mot de passe</a><br><br>'
-            . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.";
-
-        $mailer = new \App\Libraries\Mailer();
-
-        if (! $mailer->sendMail($user['email'], 'Réinitialisation de votre mot de passe', $message)) {
+        if (! service('notification')->envoyerLienReinitialisation($user, $resetLink)) {
             return redirect()->back()->withInput()
                              ->with('error', 'Erreur lors de l’envoi de l’email de réinitialisation.');
         }

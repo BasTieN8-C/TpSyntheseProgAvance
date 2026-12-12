@@ -7,18 +7,14 @@ use App\Models\TeachersModel;
 use App\Models\RessourceModel;
 class Profil extends BaseController
 {
-
-    protected $authController;
     public function __construct()
     {
         helper(['form', 'html']);
-
-        $this->authController = new Auth();
     }
 
     public function index()
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
@@ -41,7 +37,7 @@ class Profil extends BaseController
     {
         $session = session();
 
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
@@ -63,7 +59,7 @@ class Profil extends BaseController
     {
         $session = session();
 
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
@@ -74,7 +70,7 @@ class Profil extends BaseController
         $rules = [
             'nom'   => 'required|max_length[100]',
             'prenom'=> 'required|max_length[100]',
-            'email' => "required|valid_email|is_unique[enseignant.email,code,{$code}]|max_length[255]",
+            'email' => "required|valid_email|is_unique[enseignant.email,code,{$code}]|max_length[100]",
         ];
         
         $file = $this->request->getFile('photo');
@@ -136,7 +132,7 @@ class Profil extends BaseController
         $session = session();
 
         // Sécurité de base
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
@@ -147,7 +143,7 @@ class Profil extends BaseController
     {
         $session = session();
 
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 

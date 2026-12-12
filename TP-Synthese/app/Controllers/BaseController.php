@@ -55,4 +55,20 @@ abstract class BaseController extends Controller
 
         // E.g.: $this->session = service('session');
     }
+
+    /**
+     * Indique si un enseignant est connecté (session ouverte par le contrôleur Auth).
+     */
+    protected function estConnecte(): bool
+    {
+        return (bool) session()->get('connected');
+    }
+
+    /**
+     * Indique si l'enseignant connecté a la fonction demandée ('DE' ou 'ENS').
+     */
+    protected function aLeRole(string $fonction): bool
+    {
+        return session()->get('fonction') === $fonction;
+    }
 }

@@ -30,9 +30,9 @@ class DsModel extends Model
             ds.duree_minutes,
             ds.type_exam,
             semestre.code as semestre_code,
-            ds.etat,  -- Ajouté ici
             (SELECT COUNT(*) FROM absence WHERE absence.id_ds = ds.id_ds) as nb_absences
         ');
+        $this->select($this->etatCalcule(), false);
         
         $this->join('ressource', 'ressource.coderessource = ds.coderessource');
         $this->join('enseignant', 'enseignant.code = ds.codeenseignant');
@@ -95,7 +95,8 @@ class DsModel extends Model
             semestre.id_semestre,
             semestre.code as semestre_code
         ');
-        
+        $this->select($this->etatCalcule(), false);
+
         $this->join('ressource', 'ressource.coderessource = ds.coderessource');
         $this->join('enseignant', 'enseignant.code = ds.codeenseignant');
         $this->join('semestre', 'semestre.id_semestre = ds.id_semestre');
@@ -152,57 +153,19 @@ class DsModel extends Model
         return $this->update($idDs, ['etat' => $etat]);
     }
 
-    public function updateEtatByRattrapageDate()
-    {
-        $now = date('Y-m-d');
-    
-        // 1) DS dont le rattrapage est passé → état TERMINE
-        $sqlTermine = "SELECT ds.id_ds
-                       FROM ds
-                       JOIN rattrapage ON ds.id_ds = rattrapage.id_ds
-                       WHERE rattrapage.date_rattrapage < ?";
-    
-        $queryTermine = $this->db->query($sqlTermine, [$now]);
-        $dsTermines = $queryTermine->getResultArray();
-    
-        foreach ($dsTermines as $row) {
-            $this->setEtat($row['id_ds'], 'TERMINE');
-        }
-    
-        // 2) DS avec rattrapage futur → état PREVU
-        $sqlPrevu = "SELECT ds.id_ds
-                     FROM ds
-                     JOIN rattrapage ON ds.id_ds = rattrapage.id_ds
-                     WHERE rattrapage.date_rattrapage >= ?";
-    
-        $queryPrevu = $this->db->query($sqlPrevu, [$now]);
-        $dsPrevus = $queryPrevu->getResultArray();
-    
-        foreach ($dsPrevus as $row) {
-            $this->setEtat($row['id_ds'], 'PREVU');
-        }
-    }
-
-
     /**
-     * Vérifie et corrige les DS sans absences qui ne sont pas en état REFUSE
+     * État affiché d'un DS, calculé à la lecture (aucune écriture lors d'un affichage).
+     * L'état stocké est modifié uniquement par les actions (création, rattrapage, refus) ;
+     * un DS dont le rattrapage prévu est passé est affiché TERMINE.
      */
-    public function updateEtatByAbsences()
+    private function etatCalcule(): string
     {
-        $sql = "SELECT ds.id_ds
-                FROM ds 
-                LEFT JOIN absence ON absence.id_ds = ds.id_ds
-                WHERE ds.etat != 'REFUSE' 
-                AND ds.etat IS NOT NULL
-                GROUP BY ds.id_ds 
-                HAVING COUNT(absence.id_ds) = 0";
-    
-        $query = $this->db->query($sql);
-        $dsSansAbsences = $query->getResultArray();
-    
-        foreach ($dsSansAbsences as $row) {
-            $this->setEtat($row['id_ds'], 'REFUSE');
-        }
+        return "CASE WHEN ds.etat = 'PREVU' AND EXISTS (
+                    SELECT 1 FROM rattrapage r
+                    WHERE r.id_ds = ds.id_ds
+                      AND r.etat = 'PREVU'
+                      AND r.date_rattrapage < CURRENT_DATE
+                ) THEN 'TERMINE' ELSE ds.etat::text END AS etat";
     }
     
 }

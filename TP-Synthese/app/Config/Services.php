@@ -29,4 +29,17 @@ class Services extends BaseService
      *     return new \CodeIgniter\Example();
      * }
      */
+
+    /**
+     * Service de notification par e-mail de l'application.
+     * Utilisation dans un contrôleur : service('notification')
+     */
+    public static function notification(bool $getShared = true)
+    {
+        if ($getShared) {
+            return static::getSharedInstance('notification');
+        }
+
+        return new \App\Services\NotificationService();
+    }
 }

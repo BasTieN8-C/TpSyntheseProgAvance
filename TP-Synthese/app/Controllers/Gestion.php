@@ -15,7 +15,6 @@ class Gestion extends BaseController
     protected DsModel $dsModel;
     protected RessourceModel $resourceModel;
     protected SemestersModel $semesterModel;
-    protected Auth $authController;
 
     public function __construct()
     {
@@ -26,7 +25,6 @@ class Gestion extends BaseController
         $this->dsModel        = new DsModel();
         $this->resourceModel  = new RessourceModel();
         $this->semesterModel  = new SemestersModel();
-        $this->authController = new Auth();
     }
 
     /**
@@ -34,11 +32,11 @@ class Gestion extends BaseController
      */
     private function requireDE()
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
-        if ($this->authController->isDE()) {
+        if (! $this->aLeRole('DE')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -100,7 +98,7 @@ class Gestion extends BaseController
             'code'     => 'required|min_length[3]|max_length[50]|is_unique[enseignant.code]',
             'nom'      => 'required|min_length[2]|max_length[100]',
             'prenom'   => 'required|min_length[2]|max_length[100]',
-            'email'    => 'required|valid_email|max_length[255]|is_unique[enseignant.email]',
+            'email'    => 'required|valid_email|max_length[100]|is_unique[enseignant.email]',
             'fonction' => 'required|in_list[ENS,DE]',
         ];
 
@@ -151,7 +149,7 @@ class Gestion extends BaseController
         $rules = [
             'nom'      => 'required|min_length[2]|max_length[100]',
             'prenom'   => 'required|min_length[2]|max_length[100]',
-            'email'    => "required|valid_email|max_length[255]|is_unique[enseignant.email,code,{$code}]",
+            'email'    => "required|valid_email|max_length[100]|is_unique[enseignant.email,code,{$code}]",
             'fonction' => 'required|in_list[ENS,DE]',
         ];
 
@@ -460,7 +458,7 @@ class Gestion extends BaseController
         $rules = [
             'nom'         => 'required|min_length[2]|max_length[100]',
             'prenom'      => 'required|min_length[2]|max_length[100]',
-            'email'       => "required|valid_email|max_length[255]|is_unique[etudiant.email,code,{$code}]",
+            'email'       => "required|valid_email|max_length[100]|is_unique[etudiant.email,code,{$code}]",
             'classe'      => 'required|max_length[50]',
             'id_semestre' => 'required|is_natural_no_zero',
         ];

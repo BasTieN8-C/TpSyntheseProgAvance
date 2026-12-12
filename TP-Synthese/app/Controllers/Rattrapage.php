@@ -10,7 +10,6 @@ use App\Models\StudentsModel;
 use App\Models\RattrapageModel;
 use App\Models\SemestersModel;
 use App\Models\RessourceModel;
-use App\Libraries\Mailer;
 
 class Rattrapage extends BaseController
 {
@@ -21,8 +20,6 @@ class Rattrapage extends BaseController
     protected $semesterModel;
     protected $resourceModel;
     protected $absenceModel;
-    protected $authController;
-    protected $emailControl;
 
     public function __construct()
     {
@@ -35,8 +32,6 @@ class Rattrapage extends BaseController
         $this->semesterModel = new SemestersModel();
         $this->resourceModel = new RessourceModel();
         $this->absenceModel = new AbsentModel();
-        $this->authController = new Auth();
-        $this->emailControl = new Mailer();
     }
 
     /**
@@ -44,11 +39,9 @@ class Rattrapage extends BaseController
      */
     public function index()
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
-
-        $this->rattrapageModel->updateEtatByDate();
 
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
 
@@ -77,11 +70,11 @@ class Rattrapage extends BaseController
      */
     public function ajout($idDs)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
-        if ($this->authController->isENS()) {
+        if (! $this->aLeRole('ENS')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -118,11 +111,11 @@ class Rattrapage extends BaseController
      */
     public function save($idDs)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
-        if ($this->authController->isENS()) {
+        if (! $this->aLeRole('ENS')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -136,7 +129,7 @@ class Rattrapage extends BaseController
             'date'      => 'required|valid_date',
             'hour'      => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]',
             'type'      => 'required|in_list[MACHINE,PAPIER,ORAL]',
-            'duration'  => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]',
+            'duration'  => 'required|regex_match[/^(?!00:00)(?:[01]\d|2[0-3]):[0-5]\d$/]',
             'room'      => 'required|alpha_numeric|max_length[10]',
             'justify.*' => 'in_list[on,off]',
         ];
@@ -166,23 +159,22 @@ class Rattrapage extends BaseController
             'salle'           => $post['room'],
         ];
 
+        $notificationService = service('notification');
+        $infosRattrapage = [
+            'date'  => $post['date'],
+            'heure' => $post['hour'],
+            'duree' => $post['duration'],
+            'salle' => $post['room'],
+            'type'  => $post['type'],
+        ];
+
         foreach ($students as $student) {
             $codeEtudiant = $student['id'];
             $justified    = (($justifies[$codeEtudiant] ?? 'off') === 'on') ? 1 : 0;
             $this->absenceModel->markForMakeup((int) $idDs, $codeEtudiant, $justified);
 
             if ($justified === 1) {
-                $message = "<p>Bonjour " . esc($student['prenom']) . " " . esc($student['nom']) . ",</p>"
-                    . "<p>Un rattrapage a été programmé pour le DS initialement prévu le " . esc($dsInformation['date_ds']) . ".</p>"
-                    . "<p><b>Détails du rattrapage :</b><br>"
-                    . "Date : " . esc($post['date']) . "<br>"
-                    . "Heure : " . esc($post['hour']) . "<br>"
-                    . "Durée : " . esc($post['duration']) . "<br>"
-                    . "Salle : " . esc($post['room']) . "<br>"
-                    . "Type : " . esc($post['type']) . "</p>"
-                    . "<p>Veuillez vous présenter à l'heure indiquée.</p>"
-                    . "<p>Cordialement,<br>L'équipe MySGRDS</p>";
-                $this->emailControl->sendMail($student['email'], 'Nouveau Rattrapage le ' . $post['date'], $message);
+                $notificationService->notifierRattrapageProgramme($student, $dsInformation['date_ds'], $infosRattrapage);
             }
         }
 
@@ -202,11 +194,11 @@ class Rattrapage extends BaseController
      */
     public function refuser($id)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
-        if ($this->authController->isENS()) {
+        if (! $this->aLeRole('ENS')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -222,15 +214,15 @@ class Rattrapage extends BaseController
         $this->rattrapageModel->updateEtat($id, 'REFUSE');
         $rattrapage = $this->rattrapageModel->getRattrapageWithDetails($id);
 
+        // Le DS n'a plus de rattrapage organisé : il repasse en attente
+        $this->dsModel->setEtat($rattrapage['id_ds'], 'EN ATTENTE');
+
+        $notificationService = service('notification');
         $students = $this->studentModel->getPaginatedStudentsByDSiD($rattrapage['id_ds'], 1000, null);
 
         foreach ($students as $student) {
             $this->absenceModel->markForMakeup($rattrapage['id_ds'], $student['id'], 0);
-            $this->emailControl->sendMail($student['email'], 'Rattrapage ANNULÉ pour le DS du ' . $rattrapage['date_ds'],
-                "<p>Bonjour " . esc($student['prenom']) . " " . esc($student['nom']) . ",</p>"
-                . "<p>Le rattrapage initialement prévu le " . esc($rattrapage['date_rattrapage']) . " pour le DS du " . esc($rattrapage['date_ds']) . " a été annulé.</p>"
-                . "<p>Cordialement,<br>L'équipe MySGRDS</p>"
-            );
+            $notificationService->notifierAnnulationRattrapage($student, $rattrapage['date_rattrapage'], $rattrapage['date_ds']);
         }
 
         return redirect()->to('rattrapage')->with('success', 'Rattrapage annulé avec succès.');
@@ -241,7 +233,7 @@ class Rattrapage extends BaseController
      */
     public function detail($id)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
@@ -268,11 +260,11 @@ class Rattrapage extends BaseController
      */
     public function modifier($id)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
-        if ($this->authController->isENS()) {
+        if (! $this->aLeRole('ENS')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -300,11 +292,11 @@ class Rattrapage extends BaseController
      */
     public function update($id)
     {
-        if ($this->authController->isConnected()) {
+        if (! $this->estConnecte()) {
             return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
         }
 
-        if ($this->authController->isENS()) {
+        if (! $this->aLeRole('ENS')) {
             return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
         }
 
@@ -318,7 +310,7 @@ class Rattrapage extends BaseController
             'date'     => 'required|valid_date',
             'hour'     => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]',
             'type'     => 'required|in_list[MACHINE,PAPIER,ORAL]',
-            'duration' => 'required|regex_match[/^(?:[01]\d|2[0-3]):[0-5]\d$/]',
+            'duration' => 'required|regex_match[/^(?!00:00)(?:[01]\d|2[0-3]):[0-5]\d$/]',
             'room'     => 'required|alpha_numeric|max_length[10]',
         ];
 
@@ -326,8 +318,9 @@ class Rattrapage extends BaseController
             return redirect()->back()->withInput();
         }
 
-        // Le rattrapage ne repasse à PREVU qu'une fois le formulaire validé
+        // Le rattrapage (et son DS) ne repassent à PREVU qu'une fois le formulaire validé
         $this->rattrapageModel->updateEtat($id, 'PREVU');
+        $this->dsModel->setEtat($rattrapage['id_ds'], 'PREVU');
 
         $post = $this->request->getPost();
 
@@ -352,25 +345,23 @@ class Rattrapage extends BaseController
         $rattrapes = $this->request->getPost('rattrape') ?? [];
         $rattrapage = $this->rattrapageModel->getRattrapageWithDetails($id);
 
+        $notificationService = service('notification');
+        $infosRattrapage = [
+            'ressource' => $rattrapage['coderessource'] . ' ' . $rattrapage['nomressource'],
+            'date'      => $post['date'],
+            'heure'     => $post['hour'],
+            'duree'     => $post['duration'],
+            'salle'     => $post['room'],
+            'type'      => $post['type'],
+        ];
+
         $students = $this->studentModel->getPaginatedStudentsByDSiD($rattrapage['id_ds'], 1000, null);
 
         foreach ($students as $student) {
             $codeEtudiant = $student['id'];
             $rattrape = isset($rattrapes[$codeEtudiant]) ? 1 : 0;
             $this->absenceModel->markForMakeup($rattrapage['id_ds'], $codeEtudiant, $rattrape);
-            $this->emailControl->sendMail($student['email'], 'Modification Rattrapage le ' . $post['date'],
-                "<p>Bonjour " . esc($student['prenom']) . " " . esc($student['nom']) . ",</p>"
-                . "<p>Le rattrapage initialement prévu a été modifié. Voici les nouveaux détails :</p>"
-                . "<p><b>Détails du rattrapage :</b><br>"
-                . "Ressource : " . esc($rattrapage['coderessource'] . ' ' . $rattrapage['nomressource']) . "<br>"
-                . "Date : " . esc($post['date']) . "<br>"
-                . "Heure : " . esc($post['hour']) . "<br>"
-                . "Durée : " . esc($post['duration']) . "<br>"
-                . "Salle : " . esc($post['room']) . "<br>"
-                . "Type : " . esc($post['type']) . "</p>"
-                . "<p>Veuillez vous présenter à l'heure indiquée.</p>"
-                . "<p>Cordialement,<br>L'équipe MySGRDS</p>"
-            );
+            $notificationService->notifierModificationRattrapage($student, $infosRattrapage);
         }
 
         return redirect()->to('rattrapage/detail/' . $id)->with('success', 'Rattrapage modifié avec succès');
