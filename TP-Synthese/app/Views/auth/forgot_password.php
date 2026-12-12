@@ -17,7 +17,7 @@
         <table>
             <tr>
                 <th><?= form_label('Identifiant universitaire ou email', 'login'); ?></th>
-                <td><?= form_input('login', set_value('login'), 'id="login" required'); ?></td>
+                <td><?= form_input('login', set_value('login'), 'id="login" required'); ?><?= validation_show_error('login') ?></td>
             </tr>
             <tr>
                 <td colspan="2"><?= form_submit('envoyer', 'Envoyer le lien de réinitialisation'); ?></td>

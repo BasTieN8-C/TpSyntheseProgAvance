@@ -1,7 +1,3 @@
-<?php
-helper(['html', 'url']);
-?>
-
 <?= $this->extend('layouts/default') ?>
 
 <?= $this->section('pageType'); ?>profil<?= $this->endSection(); ?>

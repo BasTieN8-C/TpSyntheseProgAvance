@@ -17,8 +17,6 @@ MySGRDS | Modification Compte
 
 <div class="auth-container compte-card">
 
-    <?= validation_list_errors() ?>
-
     <?= form_open_multipart('profil/mettre-a-jour', ['class' => 'form-modification']) ?>
 
     <div class="compte-layout">

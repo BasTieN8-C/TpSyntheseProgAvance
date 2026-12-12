@@ -13,11 +13,11 @@
         <table>
             <tr>
                 <th><?= form_label('Nouveau mot de passe', 'password'); ?></th>
-                <td><?= form_password('password', '', 'id="password" required'); ?></td>
+                <td><?= form_password('password', '', 'id="password" required'); ?><?= validation_show_error('password') ?></td>
             </tr>
             <tr>
                 <th><?= form_label('Confirmation du mot de passe', 'password_confirm'); ?></th>
-                <td><?= form_password('password_confirm', '', 'id="password_confirm" required'); ?></td>
+                <td><?= form_password('password_confirm', '', 'id="password_confirm" required'); ?><?= validation_show_error('password_confirm') ?></td>
             </tr>
             <tr>
                 <td colspan="2"><?= form_submit('valider', 'Valider'); ?></td>

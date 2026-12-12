@@ -106,9 +106,7 @@ class Auth extends BaseController
         ];
 
         if (! $this->validate($rules)) {
-            return view('auth/login', [
-                'error' => 'Veuillez remplir tous les champs.',
-            ]);
+            return redirect()->back()->withInput();
         }
 
         $username = $this->request->getPost('username');
@@ -126,9 +124,7 @@ class Auth extends BaseController
             ->first();
 
         if (! $user || ! password_verify($password, $user['password'])) {
-            return view('auth/login', [
-                'error' => 'Identifiant ou mot de passe incorrect.',
-            ]);
+            return redirect()->back()->withInput()->with('error', 'Identifiant ou mot de passe incorrect.');
         }
 
         // OK → session
@@ -182,13 +178,11 @@ class Auth extends BaseController
     {
         helper('form');
 
-        $login = trim($this->request->getPost('login') ?? '');
-
-        if ($login === '') {
-            return view('auth/forgot_password', [
-                'error' => 'Veuillez saisir votre identifiant universitaire ou votre email.',
-            ]);
+        if (! $this->validate(['login' => 'required'])) {
+            return redirect()->back()->withInput();
         }
+
+        $login = trim((string) $this->request->getPost('login'));
 
         $model = new \App\Models\TeachersModel();
 
@@ -200,9 +194,8 @@ class Auth extends BaseController
             ->first();
 
         if (! $user) {
-            return view('auth/forgot_password', [
-                'message' => 'Si un compte existe pour cet identifiant, un email de réinitialisation a été envoyé.',
-            ]);
+            return redirect()->to(site_url('mot-de-passe-oublie'))
+                             ->with('message', 'Si un compte existe pour cet identifiant, un email de réinitialisation a été envoyé.');
         }
 
         $token   = bin2hex(random_bytes(16));
@@ -224,14 +217,12 @@ class Auth extends BaseController
         $mailer = new \App\Libraries\Mailer();
 
         if (! $mailer->sendMail($user['email'], 'Réinitialisation de votre mot de passe', $message)) {
-            return view('auth/forgot_password', [
-                'error' => 'Erreur lors de l’envoi de l’email de réinitialisation.',
-            ]);
+            return redirect()->back()->withInput()
+                             ->with('error', 'Erreur lors de l’envoi de l’email de réinitialisation.');
         }
 
-        return view('auth/forgot_password', [
-            'message' => 'Un email de réinitialisation a été envoyé (si un compte existe pour cet identifiant).',
-        ]);
+        return redirect()->to(site_url('mot-de-passe-oublie'))
+                         ->with('message', 'Un email de réinitialisation a été envoyé (si un compte existe pour cet identifiant).');
     }
 
     // -------------------------------------------------------------------
@@ -277,8 +268,7 @@ class Auth extends BaseController
         ];
 
         if (! $this->validate($rules)) {
-            session()->setFlashdata('error', 'Mot de passe invalide ou non identique.');
-            return redirect()->to(site_url('reinitialiser/' . $token));
+            return redirect()->back()->withInput();
         }
 
         $model = new \App\Models\TeachersModel();

@@ -19,11 +19,11 @@
         <table>
             <tr>
                 <th><?= form_label('Identifiant /Mail', 'username'); ?></th>
-                <td><?= form_input('username', set_value('username'), 'id="username" required'); ?></td>
+                <td><?= form_input('username', set_value('username'), 'id="username" required'); ?><?= validation_show_error('username') ?></td>
             </tr>
             <tr>
                 <th><?= form_label('Mot de passe', 'password'); ?></th>
-                <td><?= form_password('password', '', 'id="password" required'); ?></td>
+                <td><?= form_password('password', '', 'id="password" required'); ?><?= validation_show_error('password') ?></td>
             </tr>
             <tr>
                 <td colspan="2" style="text-align: left;">

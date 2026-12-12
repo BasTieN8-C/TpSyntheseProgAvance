@@ -22,9 +22,6 @@ MySGRDS | Modification mot de passe
         <p class="subtitle">Entrez les informations demandées</p>
     </div>
 
-    <?= validation_list_errors() ?>
-
-    <?php helper('form'); ?>
     <?= form_open('profil/sauvegarder', ['class' => 'form-mdp']); ?>
 
     <div class="form-group">
@@ -35,6 +32,7 @@ MySGRDS | Modification mot de passe
             'class' => 'mdp-input',
             'required' => 'required'
         ]); ?>
+        <?= validation_show_error('current_password') ?>
     </div>
 
     <div class="form-group">
@@ -45,6 +43,7 @@ MySGRDS | Modification mot de passe
             'class' => 'mdp-input',
             'required' => 'required'
         ]); ?>
+        <?= validation_show_error('new_password') ?>
     </div>
 
     <div class="form-group">
@@ -55,6 +54,7 @@ MySGRDS | Modification mot de passe
             'class' => 'mdp-input',
             'required' => 'required'
         ]); ?>
+        <?= validation_show_error('confirm_password') ?>
     </div>
 
     <div class="form-buttons">

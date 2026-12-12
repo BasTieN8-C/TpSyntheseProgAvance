@@ -11,7 +11,7 @@ class Profil extends BaseController
     protected $authController;
     public function __construct()
     {
-        helper(['form']);
+        helper(['form', 'html']);
 
         $this->authController = new Auth();
     }
