@@ -50,8 +50,8 @@ MySGRDS | DS &amp; Enseignants
                     </select>
                     <select name="teacher" class="filter-select">
                         <option value="">Enseignant</option>
-                        <?php foreach ($teachersFilter as $nom => $fullname): ?>
-                            <option value="<?= esc($nom) ?>" <?= ($filters['teacher'] ?? '') === $nom ? 'selected' : '' ?>><?= esc($fullname) ?></option>
+                        <?php foreach ($teachersFilter as $code => $fullname): ?>
+                            <option value="<?= esc($code) ?>" <?= ($filters['teacher'] ?? '') === $code ? 'selected' : '' ?>><?= esc($fullname) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>

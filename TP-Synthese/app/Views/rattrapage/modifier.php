@@ -134,7 +134,6 @@ MySGRDS | Modifier Rattrapage
                     type="text" 
                     placeholder="Rechercher un étudiant..." 
                     id="student-search"
-                    value="<?= esc($keyword) ?>"
                     onkeyup="filterStudents()"
                 >
             </div>
@@ -177,10 +176,6 @@ MySGRDS | Modifier Rattrapage
                         <?php endif; ?>
                     </tbody>
                 </table>
-
-                <div class="pagination-container">
-                    <?= $pager->links('default', 'default_full') ?>
-                </div>
             </div>
         </div>
     </div>

@@ -28,10 +28,10 @@ class TeachersModel extends Model
      */
     public function getAllTeachersForDropdown(): array
     {
-        $teachers = $this->select('nom, prenom')->orderBy('nom', 'ASC')->findAll();
+        $teachers = $this->select('code, nom, prenom')->orderBy('nom', 'ASC')->findAll();
         $dropdown = [];
         foreach ($teachers as $teacher) {
-            $dropdown[$teacher['nom']] = $teacher['prenom'] . ' ' . $teacher['nom'];
+            $dropdown[$teacher['code']] = $teacher['prenom'] . ' ' . $teacher['nom'];
         }
         return $dropdown;
     }
@@ -210,10 +210,10 @@ class TeachersModel extends Model
 
         if (!empty($keyword)) {
             $this->groupStart()
-                 ->like('code', $keyword)
-                 ->orLike('nom', $keyword)
-                 ->orLike('prenom', $keyword)
-                 ->orLike('email', $keyword)
+                 ->like('code', $keyword, 'both', null, true)
+                 ->orLike('nom', $keyword, 'both', null, true)
+                 ->orLike('prenom', $keyword, 'both', null, true)
+                 ->orLike('email', $keyword, 'both', null, true)
                  ->groupEnd();
         }
 

@@ -39,7 +39,7 @@ class Rattrapage extends BaseController
      */
     public function index()
     {
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
+        $perPage = $this->getPerPage();
 
         $filters = [
             'keyword'    => $this->request->getGet('keyword') ?? '',
@@ -88,12 +88,8 @@ class Rattrapage extends BaseController
             'duration'       => $dataArray['duree_minutes'],
         ];
 
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
-        $keyword = $this->request->getGet('keyword') ?? '';
-
-        $data['keyword'] = $keyword;
-        $data['students'] = $this->studentModel->getPaginatedStudentsByDSiD($idDs, $perPage, $keyword);
-        $data['pager'] = $this->studentModel->pager;
+        // Tous les absents du DS : le formulaire coche ceux qui passent le rattrapage
+        $data['students'] = $this->studentModel->getAbsentStudentsByDsId($idDs);
         $data['types'] = ['MACHINE' => 'Machine', 'ORAL' => 'Oral', 'PAPIER' => 'Papier'];
 
         return view('rattrapage/ajout', $data);
@@ -130,9 +126,8 @@ class Rattrapage extends BaseController
         $post      = $this->request->getPost();
         $justifies = $post['justify'] ?? [];
 
-        $perPage  = max((int) ($this->request->getGet('perPage') ?? 10), 1);
-        $keyword  = $this->request->getGet('keyword') ?? '';
-        $students = $this->studentModel->getPaginatedStudentsByDSiD($idDs, $perPage, $keyword);
+        // Tous les absents du DS (pas seulement ceux d'une page)
+        $students = $this->studentModel->getAbsentStudentsByDsId($idDs);
 
         $duration = substr($post['duration'], 0, 2) * 60 + substr($post['duration'], 3, 2);
 
@@ -203,7 +198,7 @@ class Rattrapage extends BaseController
         $this->dsModel->setEtat($rattrapage['id_ds'], 'EN ATTENTE');
 
         $notificationService = service('notification');
-        $students = $this->studentModel->getPaginatedStudentsByDSiD($rattrapage['id_ds'], 1000, null);
+        $students = $this->studentModel->getAbsentStudentsByDsId($rattrapage['id_ds']);
 
         foreach ($students as $student) {
             $this->absenceModel->markForMakeup($rattrapage['id_ds'], $student['id'], 0);
@@ -224,7 +219,7 @@ class Rattrapage extends BaseController
             return redirect()->to('rattrapage')->with('error', 'Rattrapage non trouvé');
         }
 
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
+        $perPage = $this->getPerPage();
         $keyword = $this->request->getGet('keyword') ?? '';
 
         // Récupérer les étudiants absents du DS associé
@@ -251,13 +246,8 @@ class Rattrapage extends BaseController
             return redirect()->to('rattrapage')->with('error', 'Ce rattrapage ne vous est pas attribué.');
         }
 
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
-        $keyword = $this->request->getGet('keyword') ?? '';
-
-        // Récupérer les étudiants absents du DS associé
-        $data['students'] = $this->studentModel->getPaginatedStudentsByDSiD($rattrapage['id_ds'], $perPage, $keyword);
-        $data['pager'] = $this->studentModel->pager;
-        $data['keyword'] = $keyword;
+        // Récupérer tous les étudiants absents du DS associé (liste complète du formulaire)
+        $data['students'] = $this->studentModel->getAbsentStudentsByDsId($rattrapage['id_ds']);
         $data['rattrapage'] = $rattrapage;
         $data['types'] = ['MACHINE' => 'Machine', 'ORAL' => 'Oral', 'PAPIER' => 'Papier'];
 
@@ -328,7 +318,7 @@ class Rattrapage extends BaseController
             'type'      => $post['type'],
         ];
 
-        $students = $this->studentModel->getPaginatedStudentsByDSiD($rattrapage['id_ds'], 1000, null);
+        $students = $this->studentModel->getAbsentStudentsByDsId($rattrapage['id_ds']);
 
         foreach ($students as $student) {
             $codeEtudiant = $student['id'];

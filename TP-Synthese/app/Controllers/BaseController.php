@@ -64,4 +64,15 @@ abstract class BaseController extends Controller
     {
         return $codeEnseignant !== null && $codeEnseignant === session()->get('code');
     }
+
+    /**
+     * Nombre d'éléments par page : seules les valeurs proposées (5, 10, 15) sont acceptées,
+     * toute autre valeur reçue dans l'URL est remplacée par la valeur par défaut.
+     */
+    protected function getPerPage(int $defaut = 10): int
+    {
+        $perPage = (int) ($this->request->getGet('perPage') ?? $defaut);
+
+        return in_array($perPage, [5, 10, 15], true) ? $perPage : $defaut;
+    }
 }

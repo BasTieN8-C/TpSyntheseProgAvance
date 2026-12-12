@@ -55,9 +55,9 @@ class RattrapageModel extends Model
 
         if (!empty($filters['keyword'])) {
             $this->groupStart()
-                 ->like('ressource.nomressource', $filters['keyword'])
-                 ->orLike('enseignant.nom', $filters['keyword'])
-                 ->orLike('ressource.coderessource', $filters['keyword'])
+                 ->like('ressource.nomressource', $filters['keyword'], 'both', null, true)
+                 ->orLike('enseignant.nom', $filters['keyword'], 'both', null, true)
+                 ->orLike('ressource.coderessource', $filters['keyword'], 'both', null, true)
                  ->groupEnd();
         }
 
@@ -70,7 +70,7 @@ class RattrapageModel extends Model
         }
 
         if (!empty($filters['teacher'])) {
-            $this->where('enseignant.nom', $filters['teacher']);
+            $this->where('rattrapage.code', $filters['teacher']);
         }
 
         if (!empty($filters['date_debut'])) {

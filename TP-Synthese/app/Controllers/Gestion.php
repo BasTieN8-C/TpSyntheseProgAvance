@@ -41,7 +41,7 @@ class Gestion extends BaseController
 
     public function enseignants()
     {
-        $perPage  = max((int) ($this->request->getGet('perPage') ?? 10), 1);
+        $perPage  = $this->getPerPage();
         $keyword  = trim((string) ($this->request->getGet('keyword') ?? ''));
         $fonction = trim((string) ($this->request->getGet('fonction') ?? ''));
 
@@ -299,7 +299,7 @@ class Gestion extends BaseController
 
     public function ds()
     {
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
+        $perPage = $this->getPerPage();
 
         $filters = [
             'keyword'    => $this->request->getGet('keyword') ?? '',
@@ -347,7 +347,7 @@ class Gestion extends BaseController
 
     public function etudiants()
     {
-        $perPage  = max((int) ($this->request->getGet('perPage') ?? 10), 1);
+        $perPage  = $this->getPerPage();
         $keyword  = trim((string) ($this->request->getGet('keyword') ?? ''));
         $semester = trim((string) ($this->request->getGet('semester') ?? ''));
 

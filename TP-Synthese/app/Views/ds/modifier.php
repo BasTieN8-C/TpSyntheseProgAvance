@@ -90,7 +90,6 @@ MySGRDS | Modifier DS
                     type="text" 
                     placeholder="Rechercher un étudiant..." 
                     id="student-search"
-                    value="<?= esc($keyword) ?>"
                     onkeyup="filterStudents()"
                 >
             </div>
@@ -138,10 +137,6 @@ MySGRDS | Modifier DS
                         <?php endforeach; ?>
                     </tbody>
                 </table>
-
-                <div class="pagination-container">
-                    <?= $pager->links('default', 'default_full') ?>
-                </div>
             </div>
         </div>
     </div>

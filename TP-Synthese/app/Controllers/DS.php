@@ -36,7 +36,7 @@ class DS extends BaseController
      */
     public function index()
     {
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
+        $perPage = $this->getPerPage();
         
         $filters = [
             'keyword' => $this->request->getGet('keyword') ?? '',
@@ -67,7 +67,7 @@ class DS extends BaseController
             return redirect()->to('ds')->with('error', 'ID du DS non spécifié');
         }
 
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
+        $perPage = $this->getPerPage();
         $keyword = $this->request->getGet('keyword') ?? '';
 
         $ds = $this->dsModel->getDsWithDetails($id);
@@ -89,14 +89,10 @@ class DS extends BaseController
      */
     public function ajout()
     {
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
-        $keyword = $this->request->getGet('keyword') ?? '';
         $semester = $this->request->getGet('semester') ?? 'S1';
 
-        $data['keyword'] = $keyword;
-
-        $data['students'] = $this->studentModel->getPaginatedStudentsBySemester($semester, $perPage, $keyword);
-        $data['pager'] = $this->studentModel->pager;
+        // Liste complète des étudiants du semestre : les absences sont cochées dans le formulaire
+        $data['students'] = $this->studentModel->getStudentsBySemester($semester);
 
         $data['semesters'] = $this->semesterModel->getAllSemestersForDropdown();
         $selectedSemester = array_key_first($data['semesters']) ?? '';
@@ -241,13 +237,9 @@ class DS extends BaseController
             return redirect()->to('ds')->with('error', 'DS non trouvé');
         }
 
-        $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
-        $keyword = $this->request->getGet('keyword') ?? '';
-
         // Récupérer tous les étudiants du semestre avec leur statut d'absence pour ce DS
-        $data['students'] = $this->studentModel->getStudentsWithAbsenceForDsBySemester($ds['semestre_code'],$id, $perPage, $keyword);
-        $data['pager'] = $this->studentModel->pager;
-        $data['keyword'] = $keyword;
+        // (liste complète : update() remplace toutes les absences par celles cochées)
+        $data['students'] = $this->studentModel->getStudentsWithAbsenceForDsBySemester($ds['semestre_code'], $id);
         $data['ds'] = $ds;
         $data['teachers'] = $this->teacherModel->getTeachersCodeDropdown();
         $data['types'] = ['MACHINE' => 'Machine', 'ORAL' => 'Oral', 'PAPIER' => 'Papier'];
