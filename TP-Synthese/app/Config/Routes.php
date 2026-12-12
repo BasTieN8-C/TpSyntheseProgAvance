@@ -2,82 +2,92 @@
 
 use CodeIgniter\Router\RouteCollection;
 
-
 /**
+ * Une seule route par action. L'auto-routing est désactivé (Config/Routing.php).
+ *
  * @var RouteCollection $routes
  */
-// Auth
+
+// -------------------------------------------------------------------
+//  Authentification
+// -------------------------------------------------------------------
 $routes->get('/', 'Auth::login');
 $routes->get('connecter', 'Auth::login');
 $routes->post('connecter', 'Auth::doLogin');
-
 $routes->get('deconnecter', 'Auth::logout');
-
-// Profile
-$routes->get('profil', 'Profil::index');
-
-$routes->get('profil/modifier', 'Profil::edit');
-$routes->post('profil/mettre-a-jour', 'Profil::update');
-
-$routes->get('profil/modifier-mot-de-passe', 'Profil::change_password');
-$routes->post('profil/sauvegarder', 'Profil::save_password');
-
-$routes->get('profil/creer-enseignant', 'Profil::create_teacher');
-$routes->post('profil/sauvegarder-enseignant', 'Profil::store_teacher');
-
-$routes->get('profil/gestion-ressources', 'Profil::gestionRessources');
-$routes->post('profil/update-ressources', 'Profil::updateRessources');
-$routes->get('profil/getResourcesBySemester', 'Profil::getResourcesBySemester');
-
 
 // Mot de passe oublié
 $routes->get('mot-de-passe-oublie', 'Auth::forgotPassword');
 $routes->post('mot-de-passe-oublie', 'Auth::doForgotPassword');
-
 $routes->get('reinitialiser/(:segment)', 'Auth::resetPassword/$1');
 $routes->post('reinitialiser/(:segment)', 'Auth::doResetPassword/$1');
 
-// DS
-$routes->get('ds', 'DS::index');
-$routes->get('ds/ajouter', 'DS::ajout');
-$routes->post('ds/sauvegarder', 'DS::save');
-$routes->get('ds/detail/(:num)', 'DS::detail/$1');
-$routes->get('ds/refuser/(:num)', 'DS::refuserRattrapage/$1');
-$routes->get('ds/modifier/(:num)', 'DS::modifier/$1');
-$routes->post('ds/modifier/(:num)', 'DS::update/$1');
-$routes->get('ds/getResourcesBySemester', 'DS::getResourcesBySemester');
-$routes->get('ds/getTeachersByResource', 'DS::getTeachersByResource');
-$routes->get('ds/getStudentsBySemester', 'DS::getStudentsBySemester');
+// -------------------------------------------------------------------
+//  Profil de l'utilisateur connecté
+// -------------------------------------------------------------------
+$routes->group('profil', static function ($routes) {
+    $routes->get('/', 'Profil::index');
+    $routes->get('modifier', 'Profil::edit');
+    $routes->post('mettre-a-jour', 'Profil::update');
+    $routes->get('modifier-mot-de-passe', 'Profil::change_password');
+    $routes->post('sauvegarder', 'Profil::save_password');
+    $routes->get('gestion-ressources', 'Profil::gestionRessources');
+    $routes->post('update-ressources', 'Profil::updateRessources');
+});
 
+// -------------------------------------------------------------------
+//  DS
+// -------------------------------------------------------------------
+$routes->group('ds', static function ($routes) {
+    $routes->get('/', 'DS::index');
+    $routes->get('ajouter', 'DS::ajout');
+    $routes->post('sauvegarder', 'DS::save');
+    $routes->get('detail/(:num)', 'DS::detail/$1');
+    $routes->get('refuser/(:num)', 'DS::refuserRattrapage/$1');
+    $routes->get('modifier/(:num)', 'DS::modifier/$1');
+    $routes->post('modifier/(:num)', 'DS::update/$1');
 
-// Rattrapage
-$routes->get('rattrapage', 'Rattrapage::index');
-$routes->get('rattrapage/ajouter/(:num)', 'Rattrapage::ajout/$1');
-$routes->post('rattrapage/sauvegarder/(:num)', 'Rattrapage::save/$1');
-$routes->get('rattrapage/detail/(:num)', 'Rattrapage::detail/$1');
-$routes->get('rattrapage/modifier/(:num)', 'Rattrapage::modifier/$1');
-$routes->post('rattrapage/modifier/(:num)', 'Rattrapage::update/$1');
-$routes->get('rattrapage/refuser/(:num)', 'Rattrapage::refuser/$1');
+    // Routes JSON (listes déroulantes dynamiques)
+    $routes->get('getResourcesBySemester', 'DS::getResourcesBySemester');
+    $routes->get('getTeachersByResource', 'DS::getTeachersByResource');
+    $routes->get('getStudentsBySemester', 'DS::getStudentsBySemester');
+});
 
-// Gestion (DE)
-$routes->get('gestion', 'Gestion::index');
+// -------------------------------------------------------------------
+//  Rattrapages
+// -------------------------------------------------------------------
+$routes->group('rattrapage', static function ($routes) {
+    $routes->get('/', 'Rattrapage::index');
+    $routes->get('ajouter/(:num)', 'Rattrapage::ajout/$1');
+    $routes->post('sauvegarder/(:num)', 'Rattrapage::save/$1');
+    $routes->get('detail/(:num)', 'Rattrapage::detail/$1');
+    $routes->get('modifier/(:num)', 'Rattrapage::modifier/$1');
+    $routes->post('modifier/(:num)', 'Rattrapage::update/$1');
+    $routes->get('refuser/(:num)', 'Rattrapage::refuser/$1');
+});
 
-$routes->get('gestion/enseignants', 'Gestion::enseignants');
-$routes->get('gestion/enseignants/ajouter', 'Gestion::ajouterEnseignant');
-$routes->post('gestion/enseignants/sauvegarder', 'Gestion::saveEnseignant');
-$routes->get('gestion/enseignants/modifier/(:segment)', 'Gestion::modifierEnseignant/$1');
-$routes->post('gestion/enseignants/modifier/(:segment)', 'Gestion::updateEnseignant/$1');
-$routes->post('gestion/enseignants/supprimer/(:segment)', 'Gestion::supprimerEnseignant/$1');
-$routes->get('gestion/enseignants/ressources/(:segment)', 'Gestion::ressourcesEnseignant/$1');
-$routes->post('gestion/enseignants/ressources/(:segment)', 'Gestion::saveRessourcesEnseignant/$1');
+// -------------------------------------------------------------------
+//  Gestion (DE)
+// -------------------------------------------------------------------
+$routes->group('gestion', static function ($routes) {
+    $routes->get('/', 'Gestion::index');
 
-$routes->get('gestion/ressources', 'Gestion::ressources');
-$routes->post('gestion/ressources/sauvegarder', 'Gestion::saveRessources');
+    $routes->get('enseignants', 'Gestion::enseignants');
+    $routes->get('enseignants/ajouter', 'Gestion::ajouterEnseignant');
+    $routes->post('enseignants/sauvegarder', 'Gestion::saveEnseignant');
+    $routes->get('enseignants/modifier/(:segment)', 'Gestion::modifierEnseignant/$1');
+    $routes->post('enseignants/modifier/(:segment)', 'Gestion::updateEnseignant/$1');
+    $routes->post('enseignants/supprimer/(:segment)', 'Gestion::supprimerEnseignant/$1');
+    $routes->get('enseignants/ressources/(:segment)', 'Gestion::ressourcesEnseignant/$1');
+    $routes->post('enseignants/ressources/(:segment)', 'Gestion::saveRessourcesEnseignant/$1');
 
-$routes->get('gestion/ds', 'Gestion::ds');
-$routes->post('gestion/ds/affecter/(:num)', 'Gestion::affecterDs/$1');
+    $routes->get('ressources', 'Gestion::ressources');
+    $routes->post('ressources/sauvegarder', 'Gestion::saveRessources');
 
-$routes->get('gestion/etudiants', 'Gestion::etudiants');
-$routes->get('gestion/etudiants/modifier/(:segment)', 'Gestion::modifierEtudiant/$1');
-$routes->post('gestion/etudiants/modifier/(:segment)', 'Gestion::updateEtudiant/$1');
+    $routes->get('ds', 'Gestion::ds');
+    $routes->post('ds/affecter/(:num)', 'Gestion::affecterDs/$1');
 
+    $routes->get('etudiants', 'Gestion::etudiants');
+    $routes->get('etudiants/modifier/(:segment)', 'Gestion::modifierEtudiant/$1');
+    $routes->post('etudiants/modifier/(:segment)', 'Gestion::updateEtudiant/$1');
+});

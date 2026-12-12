@@ -10,7 +10,6 @@ use App\Models\StudentsModel;
 use App\Models\RattrapageModel;
 use App\Models\SemestersModel;
 use App\Models\RessourceModel;
-use App\Controllers\AuthController;
 use App\Libraries\Mailer;
 
 class Rattrapage extends BaseController

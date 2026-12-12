@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const baseUrl = document.body.getAttribute('data-base-url');
 
     function loadResourcesForSemester(semester) {
-        fetch(`${baseUrl}profil/getResourcesBySemester?semester=${encodeURIComponent(semester)}`)
+        fetch(`${baseUrl}ds/getResourcesBySemester?semester=${encodeURIComponent(semester)}`)
             .then(response => response.json())
             .then(resources => {
                 resourcesList.innerHTML = ''; 
