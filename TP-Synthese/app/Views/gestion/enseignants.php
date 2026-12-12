@@ -19,13 +19,6 @@ MySGRDS | Enseignants
 <?= $this->section('content') ?>
 
 <div class="gestion-container">
-    <?php if (session()->getFlashdata('message')): ?>
-        <div class="alert alert-success"><?= esc(session()->getFlashdata('message')) ?></div>
-    <?php endif; ?>
-    <?php if (session()->getFlashdata('error')): ?>
-        <div class="alert alert-danger"><?= esc(session()->getFlashdata('error')) ?></div>
-    <?php endif; ?>
-
     <div class="gestion-header">
         <h2 class="gestion-title">Gestion des enseignants</h2>
         <a href="<?= site_url('gestion/enseignants/ajouter') ?>" class="btn-action btn-validate">

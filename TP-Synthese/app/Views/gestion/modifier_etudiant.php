@@ -23,10 +23,6 @@ MySGRDS | Modifier un étudiant
     <div class="gestion-form-card">
         <h2 class="section-title">Modifier l'étudiant</h2>
 
-        <?php if (session()->getFlashdata('error')): ?>
-            <div class="alert alert-danger"><?= esc(session()->getFlashdata('error')) ?></div>
-        <?php endif; ?>
-
         <?= validation_list_errors() ?>
 
         <?= form_open('gestion/etudiants/modifier/' . rawurlencode($student['code'])) ?>

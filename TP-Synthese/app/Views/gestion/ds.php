@@ -19,13 +19,6 @@ MySGRDS | DS &amp; Enseignants
 <?= $this->section('content') ?>
 
 <div class="gestion-container">
-    <?php if (session()->getFlashdata('message')): ?>
-        <div class="alert alert-success"><?= esc(session()->getFlashdata('message')) ?></div>
-    <?php endif; ?>
-    <?php if (session()->getFlashdata('error')): ?>
-        <div class="alert alert-danger"><?= esc(session()->getFlashdata('error')) ?></div>
-    <?php endif; ?>
-
     <div class="gestion-header">
         <h2 class="gestion-title">Affecter un enseignant à un DS</h2>
     </div>

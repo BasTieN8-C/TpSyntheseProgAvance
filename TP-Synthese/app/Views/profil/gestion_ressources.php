@@ -10,12 +10,6 @@
 
 <h2>Gérer vos ressources associées</h2>
 
-<?php if(session()->getFlashdata('message')): ?>
-<div class="alert alert-success">
-    <?= esc(session()->getFlashdata('message')) ?>
-</div>
-<?php endif; ?>
-
 <div class="form-group">
     <label for="semester-select">Sélectionnez un semestre</label>
     <select id="semester-select" class="form-select">

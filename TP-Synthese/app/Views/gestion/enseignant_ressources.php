@@ -19,10 +19,6 @@ MySGRDS | Ressources enseignant
 <?= $this->section('content') ?>
 
 <div class="gestion-container">
-    <?php if (session()->getFlashdata('message')): ?>
-        <div class="alert alert-success"><?= esc(session()->getFlashdata('message')) ?></div>
-    <?php endif; ?>
-
     <div class="gestion-panel">
         <h2 class="section-title">
             Ressources de <?= esc(ucfirst($teacher['prenom']) . ' ' . strtoupper($teacher['nom'])) ?> (<?= esc($teacher['code']) ?>)

@@ -17,14 +17,6 @@ MySGRDS | Visionner Rattrapage
 
 <?= $this->section('content') ?>
 
-<?php if (session()->getFlashdata('success')): ?>
-    <div class="alert alert-success"><?= esc(session()->getFlashdata('success')) ?></div>
-<?php endif; ?>
-
-<?php if (session()->getFlashdata('error')): ?>
-    <div class="alert alert-danger"><?= esc(session()->getFlashdata('error')) ?></div>
-<?php endif; ?>
-
 <div class="ds-detail-container">
     <div class="ds-detail-layout">
         <!-- Colonne gauche: Évaluation -->

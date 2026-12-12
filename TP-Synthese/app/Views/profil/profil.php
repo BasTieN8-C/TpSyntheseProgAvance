@@ -20,12 +20,6 @@ MySGRDS | Page Compte
 
 <div class="auth-container compte-card">
 
-    <?php if (session()->getFlashdata('message')): ?>
-        <div class="alert alert-success" style="text-align: center; margin-bottom: 30px; border-radius: 10px;">
-            <?= esc(session()->getFlashdata('message')) ?>
-        </div>
-    <?php endif; ?>
-
     <div class="compte-layout">
 
         <div class="compte-left">
@@ -33,7 +27,7 @@ MySGRDS | Page Compte
                 <?php
                 $photoPath = !empty($user['photo']) ? base_url($user['photo']) : 'https://via.placeholder.com/180';
                 echo img([
-                    'src'   => $photoPath,
+                    'src'   => esc($photoPath, 'attr'),
                     'alt'   => 'Profil',
                     'class' => 'profile-photo-round'
                 ]);

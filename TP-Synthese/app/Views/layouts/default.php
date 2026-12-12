@@ -78,13 +78,23 @@ if ($session->get('connected')) {
                     }
                     $finalUrl = !empty($photoUrl) ? base_url($photoUrl) : 'https://cdn-icons-png.flaticon.com/512/1946/1946429.png';
                     ?>
-                    <img class="navbar-profile-img" src="<?= $finalUrl ?>" alt="Profil" />
+                    <img class="navbar-profile-img" src="<?= esc($finalUrl, 'attr') ?>" alt="Profil" />
                 </a>
             </div>
         </div>
     </nav>
     <!-- Contenu principal -->
     <main class="container my-4 flex-grow-1">
+        <!-- Messages flash, affichés une seule fois pour toutes les pages -->
+        <?php foreach (['success' => 'success', 'message' => 'success', 'error' => 'danger'] as $flashKey => $flashClass): ?>
+            <?php if ($flashText = session()->getFlashdata($flashKey)): ?>
+                <div class="alert alert-<?= $flashClass ?> alert-dismissible fade show" role="alert">
+                    <?= esc($flashText) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+                </div>
+            <?php endif; ?>
+        <?php endforeach; ?>
+
         <?= $this->renderSection('content') ?>
     </main>
     <!-- Footer -->
@@ -94,15 +104,8 @@ if ($session->get('connected')) {
         </div>
     </footer>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    
-    <!-- Gestion des messages flash en pop-up -->
-    <script>
-        // Messages d'erreur
-        <?php if (session()->getFlashdata('error')): ?>
-            alert('<?= esc(session()->getFlashdata('error'), 'js') ?>');
-        <?php endif; ?>
-    </script>
-    
+
+
     <?= $this->renderSection('scripts') ?>
 </body>
 

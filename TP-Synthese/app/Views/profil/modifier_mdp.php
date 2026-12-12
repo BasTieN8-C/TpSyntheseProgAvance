@@ -22,19 +22,7 @@ MySGRDS | Modification mot de passe
         <p class="subtitle">Entrez les informations demandées</p>
     </div>
 
-    <?php if (session()->getFlashdata('error')): ?>
-        <div class="alert alert-danger">
-            <?= esc(session()->getFlashdata('error')) ?>
-        </div>
-    <?php endif; ?>
-
     <?= validation_list_errors() ?>
-
-    <?php if (session()->getFlashdata('message')): ?>
-        <div class="alert alert-success">
-            <?= esc(session()->getFlashdata('message')) ?>
-        </div>
-    <?php endif; ?>
 
     <?php helper('form'); ?>
     <?= form_open('profil/sauvegarder', ['class' => 'form-mdp']); ?>
