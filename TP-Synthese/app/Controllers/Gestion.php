@@ -28,30 +28,10 @@ class Gestion extends BaseController
     }
 
     /**
-     * Vérifie que l'utilisateur est connecté et possède le rôle DE.
-     */
-    private function requireDE()
-    {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (! $this->aLeRole('DE')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
-        return null;
-    }
-
-    /**
      * Accueil de l'espace Gestion (DE)
      */
     public function index()
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         return view('gestion/index');
     }
 
@@ -61,10 +41,6 @@ class Gestion extends BaseController
 
     public function enseignants()
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $perPage  = max((int) ($this->request->getGet('perPage') ?? 10), 1);
         $keyword  = trim((string) ($this->request->getGet('keyword') ?? ''));
         $fonction = trim((string) ($this->request->getGet('fonction') ?? ''));
@@ -81,19 +57,11 @@ class Gestion extends BaseController
 
     public function ajouterEnseignant()
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         return view('gestion/ajouter_enseignant');
     }
 
     public function saveEnseignant()
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $rules = [
             'code'     => 'required|min_length[3]|max_length[50]|is_unique[enseignant.code]',
             'nom'      => 'required|min_length[2]|max_length[100]',
@@ -106,25 +74,32 @@ class Gestion extends BaseController
             return redirect()->back()->withInput();
         }
 
-        $this->teacherModel->insert([
+        $teacher = [
             'code'     => trim((string) $this->request->getPost('code')),
             'nom'      => trim((string) $this->request->getPost('nom')),
             'prenom'   => trim((string) $this->request->getPost('prenom')),
             'email'    => trim((string) $this->request->getPost('email')),
             'fonction' => $this->request->getPost('fonction'),
-            'password' => password_hash('changeme123', PASSWORD_DEFAULT),
-        ]);
+            // Mot de passe aléatoire que personne ne connaît : l'enseignant choisit le sien via le lien reçu
+            'password' => password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT),
+        ];
+
+        $this->teacherModel->insert($teacher);
+
+        // Lien de définition du mot de passe valable 48 heures
+        $jeton = $this->teacherModel->creerJetonReinitialisation($teacher['code'], 2 * DAY);
+
+        if (! service('notification')->envoyerLienCreationCompte($teacher, site_url('reinitialiser/' . $jeton))) {
+            return redirect()->to(site_url('gestion/enseignants'))
+                             ->with('error', 'Enseignant créé, mais l’e-mail n’a pas pu être envoyé : il peut utiliser « Mot de passe oublié ».');
+        }
 
         return redirect()->to(site_url('gestion/enseignants'))
-                         ->with('message', 'Enseignant créé avec succès (mot de passe initial : changeme123).');
+                         ->with('message', 'Enseignant créé : un lien pour définir son mot de passe lui a été envoyé par e-mail.');
     }
 
     public function modifierEnseignant(string $code)
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $teacher = $this->teacherModel->find($code);
         if (! $teacher) {
             return redirect()->to(site_url('gestion/enseignants'))->with('error', 'Enseignant introuvable.');
@@ -137,10 +112,6 @@ class Gestion extends BaseController
 
     public function updateEnseignant(string $code)
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $teacher = $this->teacherModel->find($code);
         if (! $teacher) {
             return redirect()->to(site_url('gestion/enseignants'))->with('error', 'Enseignant introuvable.');
@@ -155,7 +126,7 @@ class Gestion extends BaseController
 
         $newPassword = (string) ($this->request->getPost('new_password') ?? '');
         if ($newPassword !== '') {
-            $rules['new_password'] = 'min_length[6]';
+            $rules['new_password'] = 'min_length[8]';
         }
 
         if (! $this->validate($rules)) {
@@ -198,10 +169,6 @@ class Gestion extends BaseController
 
     public function supprimerEnseignant(string $code)
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $teacher = $this->teacherModel->find($code);
         if (! $teacher) {
             return redirect()->to(site_url('gestion/enseignants'))->with('error', 'Enseignant introuvable.');
@@ -224,10 +191,6 @@ class Gestion extends BaseController
 
     public function ressourcesEnseignant(string $code)
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $teacher = $this->teacherModel->find($code);
         if (! $teacher) {
             return redirect()->to(site_url('gestion/enseignants'))->with('error', 'Enseignant introuvable.');
@@ -245,10 +208,6 @@ class Gestion extends BaseController
 
     public function saveRessourcesEnseignant(string $code)
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $teacher = $this->teacherModel->find($code);
         if (! $teacher) {
             return redirect()->to(site_url('gestion/enseignants'))->with('error', 'Enseignant introuvable.');
@@ -273,10 +232,6 @@ class Gestion extends BaseController
 
     public function ressources()
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $semesters        = $this->semesterModel->getAllSemestersForDropdown();
         $selectedSemester = trim((string) ($this->request->getGet('semester') ?? ''));
 
@@ -312,10 +267,6 @@ class Gestion extends BaseController
 
     public function saveRessources()
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $resourceCode     = trim((string) ($this->request->getPost('resource') ?? ''));
         $selectedSemester = trim((string) ($this->request->getPost('semester') ?? ''));
         $validResources   = $this->resourceModel->getAllResourceCodes();
@@ -348,10 +299,6 @@ class Gestion extends BaseController
 
     public function ds()
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
 
         $filters = [
@@ -376,10 +323,6 @@ class Gestion extends BaseController
 
     public function affecterDs(int $id)
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $ds = $this->dsModel->find($id);
         if (! $ds) {
             return redirect()->to(site_url('gestion/ds'))->with('error', 'DS introuvable.');
@@ -404,10 +347,6 @@ class Gestion extends BaseController
 
     public function etudiants()
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $perPage  = max((int) ($this->request->getGet('perPage') ?? 10), 1);
         $keyword  = trim((string) ($this->request->getGet('keyword') ?? ''));
         $semester = trim((string) ($this->request->getGet('semester') ?? ''));
@@ -423,10 +362,6 @@ class Gestion extends BaseController
 
     public function modifierEtudiant(string $code)
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $student = $this->studentModel->getStudentWithSemester($code);
         if (! $student) {
             return redirect()->to(site_url('gestion/etudiants'))->with('error', 'Étudiant introuvable.');
@@ -446,10 +381,6 @@ class Gestion extends BaseController
 
     public function updateEtudiant(string $code)
     {
-        if ($redirect = $this->requireDE()) {
-            return $redirect;
-        }
-
         $student = $this->studentModel->find($code);
         if (! $student) {
             return redirect()->to(site_url('gestion/etudiants'))->with('error', 'Étudiant introuvable.');

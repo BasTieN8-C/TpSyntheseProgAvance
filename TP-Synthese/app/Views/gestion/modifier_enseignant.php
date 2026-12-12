@@ -55,7 +55,7 @@ MySGRDS | Modifier un enseignant
 
             <div class="form-group">
                 <label for="new_password">Nouveau mot de passe (laisser vide pour ne pas modifier)</label>
-                <input type="password" name="new_password" id="new_password" class="form-input" placeholder="Minimum 6 caractères">
+                <input type="password" name="new_password" id="new_password" class="form-input" placeholder="Minimum 8 caractères">
                 <?= validation_show_error('new_password') ?>
             </div>
 

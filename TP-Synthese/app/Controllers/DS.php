@@ -36,9 +36,6 @@ class DS extends BaseController
      */
     public function index()
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
         
         $filters = [
@@ -66,11 +63,6 @@ class DS extends BaseController
      */
     public function detail($id = null)
     {
-        if (! $this->estConnecte()) {
-            session()->setTempdata('redirect_after_login', 'ds/detail/' . $id, 300);
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
         if (!$id) {
             return redirect()->to('ds')->with('error', 'ID du DS non spécifié');
         }
@@ -97,14 +89,6 @@ class DS extends BaseController
      */
     public function ajout()
     {
-
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-        if (! $this->aLeRole('DE')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
         $keyword = $this->request->getGet('keyword') ?? '';
         $semester = $this->request->getGet('semester') ?? 'S1';
@@ -144,14 +128,6 @@ class DS extends BaseController
      */
     public function save()
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (! $this->aLeRole('DE')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $validSemesters = $this->semesterModel->getAllSemesterCodes();
         $validResources = $this->resourceModel->getAllResourceCodes();
         $validTeachers = $this->teacherModel->getAllTeacherCodes(); // récupère les codes, pas les noms
@@ -254,21 +230,11 @@ class DS extends BaseController
         return redirect()->to('ds/detail/' . $dsId)->with('success', 'DS ajouté avec succès');
     }
 
-
-
     /**
      * Formulaire de modification d'un DS
      */
     public function modifier($id)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        // Vérifier si l'utilisateur est directeur des études
-        if (! $this->aLeRole('DE')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
         $ds = $this->dsModel->getDsWithDetails($id);
 
         if (!$ds) {
@@ -294,15 +260,6 @@ class DS extends BaseController
      */
     public function update($id)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        // Vérifier si l'utilisateur est directeur des études
-        if (! $this->aLeRole('DE')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $ds = $this->dsModel->getDsWithDetails($id);
 
         if (!$ds) {
@@ -415,19 +372,11 @@ class DS extends BaseController
         return $names;
     }
 
-
     /**
      * Refuser un rattrapage pour un DS
      */
     public function refuserRattrapage($id)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (! $this->aLeRole('ENS')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
         if (!$id) {
             return redirect()->to('ds')->with('error', 'ID du DS non spécifié');
         }
@@ -436,6 +385,11 @@ class DS extends BaseController
         $ds = $this->dsModel->find($id);
         if (!$ds) {
             return redirect()->to('ds')->with('error', 'DS non trouvé');
+        }
+
+        // Seul l'enseignant responsable du DS peut refuser son rattrapage
+        if (! $this->estProprietaire($ds['codeenseignant'])) {
+            return redirect()->to('ds')->with('error', 'Ce DS ne vous est pas attribué.');
         }
     
         // Mettre à jour l'état à REFUSE
@@ -447,7 +401,6 @@ class DS extends BaseController
             return redirect()->to('ds')->with('error', 'Erreur lors du refus du rattrapage.');
         }
     }
-
 
     /**
      * API: Récupérer les ressources par semestre

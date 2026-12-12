@@ -116,9 +116,8 @@ MySGRDS | Visionner DS
         </div>
     </div>
 
-    <?php $role = session()->get('fonction');?>
-    <!-- Boutons d'action -->
-    <?php if ($role === 'ENS'): ?>
+    <!-- Boutons d'action : réservés à l'enseignant responsable du DS -->
+    <?php if (session()->get('fonction') === 'ENS' && session()->get('code') === $ds['enseignant_code']): ?>
         <div class="action-buttons">
             <?= form_open('ds/refuser/' . $ds['id_ds']) ?>
                 <button type="submit" class="btn-action btn-refuse">

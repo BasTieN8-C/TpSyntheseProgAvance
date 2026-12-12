@@ -30,6 +30,20 @@ class NotificationService
         return $this->envoyer($enseignant['email'], 'Réinitialisation de votre mot de passe', $message);
     }
 
+    /**
+     * Envoie à un nouvel enseignant le lien pour définir son mot de passe.
+     */
+    public function envoyerLienCreationCompte(array $enseignant, string $lien): bool
+    {
+        $message = '<p>Bonjour ' . esc($enseignant['prenom']) . ' ' . esc($enseignant['nom']) . ',</p>'
+            . '<p>Un compte MySGRDS a été créé pour vous (identifiant : ' . esc($enseignant['code']) . ').<br>'
+            . 'Cliquez sur le lien ci-dessous pour choisir votre mot de passe (valable 48 heures) :</p>'
+            . '<p><a href="' . esc($lien, 'attr') . '">Définir mon mot de passe</a></p>'
+            . "<p>Passé ce délai, utilisez « Mot de passe oublié » sur la page de connexion.</p>";
+
+        return $this->envoyer($enseignant['email'], 'Création de votre compte MySGRDS', $message);
+    }
+
     // -------------------------------------------------------------------
     //  DS
     // -------------------------------------------------------------------

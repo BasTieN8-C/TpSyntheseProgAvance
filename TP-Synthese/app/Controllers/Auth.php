@@ -4,8 +4,6 @@ namespace App\Controllers;
 
 use App\Controllers\BaseController;
 use App\Models\TeachersModel;
-use CodeIgniter\I18n\Time;
-use Config\Services;
 
 class Auth extends BaseController
 {
@@ -15,6 +13,10 @@ class Auth extends BaseController
     private function startSessionForUser(array $user): void
     {
         $session = session();
+
+        // Nouvel identifiant de session à la connexion (protection contre la fixation de session) :
+        // on régénère d'abord, on enregistre ensuite.
+        $session->regenerate();
 
         $session->set([
             'connected' => true,
@@ -68,6 +70,13 @@ class Auth extends BaseController
             return redirect()->back()->withInput();
         }
 
+        // Limitation des tentatives : 5 par minute et par adresse IP (service Throttler)
+        $throttler = service('throttler');
+        if ($throttler->check(md5('connexion-' . $this->request->getIPAddress()), 5, MINUTE) === false) {
+            return redirect()->back()->withInput()
+                             ->with('error', 'Trop de tentatives de connexion. Réessayez dans ' . $throttler->getTokenTime() . ' secondes.');
+        }
+
         $username = $this->request->getPost('username');
         $password = $this->request->getPost('password');
 
@@ -91,7 +100,7 @@ class Auth extends BaseController
         // Redirection intelligente après login
         $redirectUrl = session()->getTempdata('redirect_after_login');
         if ($redirectUrl) {
-            return redirect()->to(site_url($redirectUrl))->with('success', 'Connexion réussie. Redirection vers le détail DS.');
+            return redirect()->to(site_url($redirectUrl))->with('success', 'Connexion réussie.');
         }
 
         return redirect()->to(site_url('rattrapage'));
@@ -123,7 +132,7 @@ class Auth extends BaseController
 
         $login = trim((string) $this->request->getPost('login'));
 
-        $model = new \App\Models\TeachersModel();
+        $model = new TeachersModel();
 
         $user = $model
             ->groupStart()
@@ -132,28 +141,16 @@ class Auth extends BaseController
             ->groupEnd()
             ->first();
 
-        if (! $user) {
-            return redirect()->to(site_url('mot-de-passe-oublie'))
-                             ->with('message', 'Si un compte existe pour cet identifiant, un email de réinitialisation a été envoyé.');
+        if ($user) {
+            $jeton = $model->creerJetonReinitialisation($user['code']);
+
+            // Un échec d'envoi est journalisé par le service, sans être révélé à l'écran
+            service('notification')->envoyerLienReinitialisation($user, site_url('reinitialiser/' . $jeton));
         }
 
-        $token   = bin2hex(random_bytes(16));
-        $expires = Time::now()->addHours(1);
-
-        $model->update($user['code'], [
-            'reset_token'   => $token,
-            'reset_expires' => $expires->toDateTimeString(),
-        ]);
-
-        $resetLink = site_url('reinitialiser/' . $token);
-
-        if (! service('notification')->envoyerLienReinitialisation($user, $resetLink)) {
-            return redirect()->back()->withInput()
-                             ->with('error', 'Erreur lors de l’envoi de l’email de réinitialisation.');
-        }
-
+        // Même message dans tous les cas : on ne révèle pas si le compte existe
         return redirect()->to(site_url('mot-de-passe-oublie'))
-                         ->with('message', 'Un email de réinitialisation a été envoyé (si un compte existe pour cet identifiant).');
+                         ->with('message', 'Si un compte existe pour cet identifiant, un e-mail de réinitialisation a été envoyé.');
     }
 
     // -------------------------------------------------------------------
@@ -167,17 +164,10 @@ class Auth extends BaseController
             return redirect()->to(site_url('connecter'));
         }
 
-        $model = new \App\Models\TeachersModel();
-        $user  = $model->where('reset_token', $token)->first();
+        $model = new TeachersModel();
 
-        if (! $user) {
-            session()->setFlashdata('error', 'Lien de réinitialisation invalide.');
-            return redirect()->to(site_url('connecter'));
-        }
-
-        if (! empty($user['reset_expires']) && Time::now()->isAfter($user['reset_expires'])) {
-            session()->setFlashdata('error', 'Lien de réinitialisation expiré.');
-            return redirect()->to(site_url('connecter'));
+        if (! $model->trouverParJeton($token)) {
+            return redirect()->to(site_url('connecter'))->with('error', 'Lien de réinitialisation invalide ou expiré.');
         }
 
         return view('auth/reset_password', [
@@ -193,8 +183,16 @@ class Auth extends BaseController
     {
         helper('form');
 
+        $model = new TeachersModel();
+
+        // Le jeton est revérifié lors de la mise à jour
+        $user = $model->trouverParJeton($token);
+        if (! $user) {
+            return redirect()->to(site_url('connecter'))->with('error', 'Lien de réinitialisation invalide ou expiré.');
+        }
+
         $rules = [
-            'password'         => 'required|min_length[6]',
+            'password'         => 'required|min_length[8]',
             'password_confirm' => 'required|matches[password]',
         ];
 
@@ -202,27 +200,8 @@ class Auth extends BaseController
             return redirect()->back()->withInput();
         }
 
-        $model = new \App\Models\TeachersModel();
-        $user  = $model->where('reset_token', $token)->first();
-
-        if (! $user) {
-            session()->setFlashdata('error', 'Lien de réinitialisation invalide.');
-            return redirect()->to(site_url('connecter'));
-        }
-
-        // Vérifier expiration
-        if (! empty($user['reset_expires']) && Time::now()->isAfter($user['reset_expires'])) {
-            session()->setFlashdata('error', 'Lien de réinitialisation expiré.');
-            return redirect()->to(site_url('connecter'));
-        }
-
-        $newPassword = $this->request->getPost('password');
-
-        $model->update($user['code'], [
-            'password'      => password_hash($newPassword, PASSWORD_DEFAULT),
-            'reset_token'   => null,
-            'reset_expires' => null,
-        ]);
+        // Nouveau mot de passe haché, jeton invalidé
+        $model->changerMotDePasse($user['code'], (string) $this->request->getPost('password'));
 
         session()->setFlashdata('message', 'Mot de passe modifié, vous pouvez vous connecter.');
         return redirect()->to(site_url('connecter'));

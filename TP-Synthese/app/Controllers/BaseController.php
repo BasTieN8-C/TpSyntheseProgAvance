@@ -57,18 +57,11 @@ abstract class BaseController extends Controller
     }
 
     /**
-     * Indique si un enseignant est connecté (session ouverte par le contrôleur Auth).
+     * Indique si la donnée appartient à l'enseignant connecté.
+     * (la connexion et la fonction sont vérifiées par les filtres FiltreAuth et FiltreRole)
      */
-    protected function estConnecte(): bool
+    protected function estProprietaire(?string $codeEnseignant): bool
     {
-        return (bool) session()->get('connected');
-    }
-
-    /**
-     * Indique si l'enseignant connecté a la fonction demandée ('DE' ou 'ENS').
-     */
-    protected function aLeRole(string $fonction): bool
-    {
-        return session()->get('fonction') === $fonction;
+        return $codeEnseignant !== null && $codeEnseignant === session()->get('code');
     }
 }

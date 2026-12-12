@@ -21,7 +21,7 @@ MySGRDS | Ajouter un enseignant
 <div class="gestion-container">
     <div class="gestion-form-card">
         <h2 class="section-title">Ajouter un enseignant</h2>
-        <p class="text-center mb-3">Mot de passe initial : <strong>changeme123</strong></p>
+        <p class="text-center mb-3">Un e-mail sera envoyé à l'enseignant pour qu'il définisse son mot de passe.</p>
 
         <?= form_open('gestion/enseignants/sauvegarder') ?>
             <div class="form-group">

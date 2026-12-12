@@ -94,6 +94,45 @@ class TeachersModel extends Model
         return $result;
     }
 
+    /**
+     * Crée un jeton de réinitialisation du mot de passe pour un enseignant.
+     * Seule l'empreinte SHA-256 du jeton est enregistrée en base :
+     * le jeton en clair n'existe que dans le lien envoyé par e-mail.
+     */
+    public function creerJetonReinitialisation(string $code, int $dureeSecondes = HOUR): string
+    {
+        $jeton = bin2hex(random_bytes(32));
+
+        $this->update($code, [
+            'reset_token'   => hash('sha256', $jeton),
+            'reset_expires' => date('Y-m-d H:i:s', time() + $dureeSecondes),
+        ]);
+
+        return $jeton;
+    }
+
+    /**
+     * Retourne l'enseignant correspondant à un jeton de réinitialisation non expiré, ou null.
+     */
+    public function trouverParJeton(string $jeton): ?array
+    {
+        return $this->where('reset_token', hash('sha256', $jeton))
+                    ->where('reset_expires >', date('Y-m-d H:i:s'))
+                    ->first();
+    }
+
+    /**
+     * Enregistre un nouveau mot de passe haché et invalide le jeton de réinitialisation.
+     */
+    public function changerMotDePasse(string $code, string $motDePasse): bool
+    {
+        return $this->update($code, [
+            'password'      => password_hash($motDePasse, PASSWORD_DEFAULT),
+            'reset_token'   => null,
+            'reset_expires' => null,
+        ]);
+    }
+
     public function getEmailByCode(string $code): ?string
     {
         $teacher = $this->where('code', $code)->first();

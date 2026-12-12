@@ -14,10 +14,6 @@ class Profil extends BaseController
 
     public function index()
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
         $session = session();
         $code  = $session->get('code');
         $model = new TeachersModel();
@@ -37,10 +33,6 @@ class Profil extends BaseController
     {
         $session = session();
 
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
         $code  = $session->get('code');
         $model = new TeachersModel();
 
@@ -58,10 +50,6 @@ class Profil extends BaseController
     public function update()
     {
         $session = session();
-
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
 
         $code  = $session->get('code');
         $model = new TeachersModel();
@@ -107,7 +95,6 @@ class Profil extends BaseController
             
             $relativePath = 'assets/images/profil/' . $newName;
 
-
             $updateData['photo'] = $relativePath;
             
             $session->set('photo', $relativePath);
@@ -132,9 +119,6 @@ class Profil extends BaseController
         $session = session();
 
         // Sécurité de base
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
 
         return view('profil/modifier_mdp');
     }
@@ -143,13 +127,9 @@ class Profil extends BaseController
     {
         $session = session();
 
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
         $rules = [
             'current_password' => 'required',
-            'new_password'     => 'required|min_length[6]',
+            'new_password'     => 'required|min_length[8]',
             'confirm_password' => 'required|matches[new_password]',
         ];
 

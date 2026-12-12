@@ -39,10 +39,6 @@ class Rattrapage extends BaseController
      */
     public function index()
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
 
         $filters = [
@@ -70,18 +66,15 @@ class Rattrapage extends BaseController
      */
     public function ajout($idDs)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (! $this->aLeRole('ENS')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $dataArray = $this->dsModel->getDsWithDetails($idDs);
 
         if (! $dataArray) {
             return redirect()->to('ds')->with('error', 'DS non trouvé');
+        }
+
+        // Seul l'enseignant responsable du DS organise son rattrapage
+        if (! $this->estProprietaire($dataArray['enseignant_code'])) {
+            return redirect()->to('ds')->with('error', 'Ce DS ne vous est pas attribué.');
         }
 
         $data['DSInformation'] = [
@@ -111,17 +104,13 @@ class Rattrapage extends BaseController
      */
     public function save($idDs)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (! $this->aLeRole('ENS')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $dsInformation = $this->dsModel->getDsWithDetails($idDs);
         if (! $dsInformation) {
             return redirect()->to('ds')->with('error', 'DS non trouvé');
+        }
+
+        if (! $this->estProprietaire($dsInformation['enseignant_code'])) {
+            return redirect()->to('ds')->with('error', 'Ce DS ne vous est pas attribué.');
         }
 
         // On ne valide que les champs saisis par l'utilisateur
@@ -194,14 +183,6 @@ class Rattrapage extends BaseController
      */
     public function refuser($id)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (! $this->aLeRole('ENS')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         if (! $id) {
             return redirect()->to('rattrapage')->with('error', 'ID du rattrapage non spécifié');
         }
@@ -209,6 +190,10 @@ class Rattrapage extends BaseController
         $rattrapage = $this->rattrapageModel->find($id);
         if (! $rattrapage) {
             return redirect()->to('rattrapage')->with('error', 'Rattrapage non trouvé');
+        }
+
+        if (! $this->estProprietaire($rattrapage['code'])) {
+            return redirect()->to('rattrapage')->with('error', 'Ce rattrapage ne vous est pas attribué.');
         }
 
         $this->rattrapageModel->updateEtat($id, 'REFUSE');
@@ -233,10 +218,6 @@ class Rattrapage extends BaseController
      */
     public function detail($id)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
         $rattrapage = $this->rattrapageModel->getRattrapageWithDetails($id);
 
         if (! $rattrapage) {
@@ -260,18 +241,14 @@ class Rattrapage extends BaseController
      */
     public function modifier($id)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (! $this->aLeRole('ENS')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $rattrapage = $this->rattrapageModel->getRattrapageWithDetails($id);
 
         if (! $rattrapage) {
             return redirect()->to('rattrapage')->with('error', 'Rattrapage non trouvé');
+        }
+
+        if (! $this->estProprietaire($rattrapage['code'])) {
+            return redirect()->to('rattrapage')->with('error', 'Ce rattrapage ne vous est pas attribué.');
         }
 
         $perPage = max((int) ($this->request->getGet('perPage') ?? 10), 1);
@@ -292,18 +269,14 @@ class Rattrapage extends BaseController
      */
     public function update($id)
     {
-        if (! $this->estConnecte()) {
-            return redirect()->to('connecter')->with('error', 'Vous n\'êtes pas connecté.');
-        }
-
-        if (! $this->aLeRole('ENS')) {
-            return redirect()->to('rattrapage')->with('error', 'Vous n\'avez pas la permission d\'accéder à cette page.');
-        }
-
         $rattrapage = $this->rattrapageModel->find($id);
 
         if (! $rattrapage) {
             return redirect()->to('rattrapage')->with('error', 'Rattrapage non trouvé');
+        }
+
+        if (! $this->estProprietaire($rattrapage['code'])) {
+            return redirect()->to('rattrapage')->with('error', 'Ce rattrapage ne vous est pas attribué.');
         }
 
         $rules = [
