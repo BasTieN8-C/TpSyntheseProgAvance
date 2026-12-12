@@ -160,6 +160,122 @@ class RattrapageModel extends Model
     }
 
     /**
+     * Vérifie les conflits de salle, d'enseignant et d'étudiants sur un créneau.
+     *
+     * @param list<string> $studentCodes
+     * @return list<string>
+     */
+    public function verifierConflits(
+        string $date,
+        string $heureDebut,
+        int $dureeMinutes,
+        string $salle,
+        string $codeEnseignant,
+        array $studentCodes = [],
+        ?int $excludeId = null
+    ): array {
+        $conflits = [];
+
+        $builder = $this->db->table('rattrapage');
+        $builder->select('id_rattrapage, code, date_rattrapage, heure_debut, duree_minutes, salle, etat');
+        $builder->where('date_rattrapage', $date);
+        $builder->where('etat !=', 'REFUSE');
+
+        if ($excludeId !== null) {
+            $builder->where('id_rattrapage !=', $excludeId);
+        }
+
+        $rattrapages = $builder->get()->getResultArray();
+
+        foreach ($rattrapages as $rattrapage) {
+            if (! $this->creneauxSeChevauchent(
+                $heureDebut,
+                $dureeMinutes,
+                substr((string) $rattrapage['heure_debut'], 0, 5),
+                (int) $rattrapage['duree_minutes']
+            )) {
+                continue;
+            }
+
+            if (strcasecmp(trim($salle), trim((string) $rattrapage['salle'])) === 0) {
+                $conflits[] = 'La salle ' . $salle . ' est déjà occupée sur ce créneau.';
+            }
+
+            if ($codeEnseignant === (string) $rattrapage['code']) {
+                $conflits[] = 'Vous avez déjà un autre rattrapage sur ce créneau.';
+            }
+        }
+
+        if ($studentCodes !== []) {
+            $builderEtudiants = $this->db->table('rattrapants');
+            $builderEtudiants->select('
+                rattrapants.codeEtudiant,
+                rattrapage.heure_debut,
+                rattrapage.duree_minutes,
+                etudiant.nom,
+                etudiant.prenom
+            ');
+            $builderEtudiants->join('rattrapage', 'rattrapage.id_rattrapage = rattrapants.id_rattrapage');
+            $builderEtudiants->join('etudiant', 'etudiant.code = rattrapants.codeEtudiant');
+            $builderEtudiants->where('rattrapage.date_rattrapage', $date);
+            $builderEtudiants->where('rattrapage.etat !=', 'REFUSE');
+            $builderEtudiants->whereIn('rattrapants.codeEtudiant', $studentCodes);
+
+            if ($excludeId !== null) {
+                $builderEtudiants->where('rattrapants.id_rattrapage !=', $excludeId);
+            }
+
+            foreach ($builderEtudiants->get()->getResultArray() as $conflitEtudiant) {
+                if (! $this->creneauxSeChevauchent(
+                    $heureDebut,
+                    $dureeMinutes,
+                    substr((string) $conflitEtudiant['heure_debut'], 0, 5),
+                    (int) $conflitEtudiant['duree_minutes']
+                )) {
+                    continue;
+                }
+
+                $conflits[] = $conflitEtudiant['prenom'] . ' ' . $conflitEtudiant['nom']
+                    . ' participe déjà à un rattrapage sur ce créneau.';
+            }
+        }
+
+        return array_values(array_unique($conflits));
+    }
+
+    public static function creneauxSeChevauchent(
+        string $debutA,
+        int $dureeA,
+        string $debutB,
+        int $dureeB
+    ): bool {
+        [$heuresA, $minutesA] = array_map('intval', explode(':', $debutA));
+        [$heuresB, $minutesB] = array_map('intval', explode(':', $debutB));
+
+        $debutMinutesA = ($heuresA * 60) + $minutesA;
+        $debutMinutesB = ($heuresB * 60) + $minutesB;
+
+        return $debutMinutesA < ($debutMinutesB + $dureeB)
+            && $debutMinutesB < ($debutMinutesA + $dureeA);
+    }
+
+    public function remplacerRattrapants(int $idRattrapage, array $studentCodes): bool
+    {
+        $this->db->table('rattrapants')
+            ->where('id_rattrapage', $idRattrapage)
+            ->delete();
+
+        foreach (array_unique($studentCodes) as $codeEtudiant) {
+            $this->db->table('rattrapants')->insert([
+                'id_rattrapage' => $idRattrapage,
+                'codeEtudiant' => $codeEtudiant,
+            ]);
+        }
+
+        return true;
+    }
+
+    /**
      * Formate la durée en HH:MM ou 1h30
      */
     private function formatDuree(int $minutes): string

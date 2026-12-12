@@ -131,6 +131,33 @@ class Rattrapage extends BaseController
 
         $duration = substr($post['duration'], 0, 2) * 60 + substr($post['duration'], 3, 2);
 
+        if ($post['date'] < $dsInformation['date_ds']) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'La date du rattrapage ne peut pas être antérieure à la date du DS initial.'
+            );
+        }
+
+        $studentCodes = [];
+        foreach ($students as $student) {
+            if (($justifies[$student['id']] ?? 'off') === 'on') {
+                $studentCodes[] = $student['id'];
+            }
+        }
+
+        $conflits = $this->rattrapageModel->verifierConflits(
+            $post['date'],
+            $post['hour'],
+            $duration,
+            $post['room'],
+            $dsInformation['enseignant_code'],
+            $studentCodes
+        );
+
+        if (! empty($conflits)) {
+            return redirect()->back()->withInput()->with('error', implode(' ', $conflits));
+        }
+
         $data = [
             'id_ds'           => (int) $idDs,
             'code'            => $dsInformation['enseignant_code'], // depuis la BD, plus depuis un champ caché
@@ -142,6 +169,15 @@ class Rattrapage extends BaseController
             'type_exam'       => $post['type'],
             'salle'           => $post['room'],
         ];
+
+        $rattrapageId = $this->rattrapageModel->insertRattrapage($data);
+
+        if (! $rattrapageId) {
+            return redirect()->back()->withInput()->with('error', 'Erreur lors de la création du rattrapage');
+        }
+
+        $this->rattrapageModel->remplacerRattrapants((int) $rattrapageId, $studentCodes);
+        $this->dsModel->setEtat($idDs, 'PREVU');
 
         $notificationService = service('notification');
         $infosRattrapage = [
@@ -160,14 +196,6 @@ class Rattrapage extends BaseController
             if ($justified === 1) {
                 $notificationService->notifierRattrapageProgramme($student, $dsInformation['date_ds'], $infosRattrapage);
             }
-        }
-
-        $this->dsModel->setEtat($idDs, 'PREVU');
-
-        $rattrapageId = $this->rattrapageModel->insertRattrapage($data);
-
-        if (! $rattrapageId) {
-            return redirect()->back()->withInput()->with('error', 'Erreur lors de la création du rattrapage');
         }
 
         return redirect()->to('rattrapage')->with('success', 'Rattrapage ajouté avec succès');
@@ -192,6 +220,7 @@ class Rattrapage extends BaseController
         }
 
         $this->rattrapageModel->updateEtat($id, 'REFUSE');
+        $this->rattrapageModel->remplacerRattrapants($id, []);
         $rattrapage = $this->rattrapageModel->getRattrapageWithDetails($id);
 
         // Le DS n'a plus de rattrapage organisé : il repasse en attente
@@ -281,15 +310,40 @@ class Rattrapage extends BaseController
             return redirect()->back()->withInput();
         }
 
-        // Le rattrapage (et son DS) ne repassent à PREVU qu'une fois le formulaire validé
-        $this->rattrapageModel->updateEtat($id, 'PREVU');
-        $this->dsModel->setEtat($rattrapage['id_ds'], 'PREVU');
-
         $post = $this->request->getPost();
 
         // Convertir la durée en minutes
         [$heures, $minutes] = explode(':', $post['duration']);
         $dureeMinutes = ((int) $heures * 60) + (int) $minutes;
+
+        $ds = $this->dsModel->getDsWithDetails($rattrapage['id_ds']);
+        if (! $ds || $post['date'] < $ds['date_ds']) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'La date du rattrapage ne peut pas être antérieure à la date du DS initial.'
+            );
+        }
+
+        $rattrapes = $this->request->getPost('rattrape') ?? [];
+        $studentCodes = array_keys($rattrapes);
+
+        $conflits = $this->rattrapageModel->verifierConflits(
+            $post['date'],
+            $post['hour'],
+            $dureeMinutes,
+            $post['room'],
+            $rattrapage['code'],
+            $studentCodes,
+            $id
+        );
+
+        if (! empty($conflits)) {
+            return redirect()->back()->withInput()->with('error', implode(' ', $conflits));
+        }
+
+        // Le rattrapage (et son DS) ne repassent à PREVU qu'une fois le formulaire validé
+        $this->rattrapageModel->updateEtat($id, 'PREVU');
+        $this->dsModel->setEtat($rattrapage['id_ds'], 'PREVU');
 
         $rattrapageData = [
             'date_rattrapage' => $post['date'],
@@ -305,7 +359,7 @@ class Rattrapage extends BaseController
             return redirect()->back()->withInput()->with('error', 'Erreur lors de la modification du rattrapage');
         }
 
-        $rattrapes = $this->request->getPost('rattrape') ?? [];
+        $this->rattrapageModel->remplacerRattrapants($id, $studentCodes);
         $rattrapage = $this->rattrapageModel->getRattrapageWithDetails($id);
 
         $notificationService = service('notification');
