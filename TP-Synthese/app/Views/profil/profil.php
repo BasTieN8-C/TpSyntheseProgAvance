@@ -20,14 +20,8 @@ MySGRDS | Page Compte
 
         <div class="compte-left">
             <div class="profile-photo-block">
-                <?php
-                $photoPath = base_url(!empty($user['photo']) ? $user['photo'] : 'assets/images/default.png');
-                echo img([
-                    'src'   => esc($photoPath, 'attr'),
-                    'alt'   => 'Profil',
-                    'class' => 'profile-photo-round'
-                ]);
-                ?>
+                <?php $photoPath = !empty($user['photo']) ? $user['photo'] : 'assets/images/default.png'; ?>
+                <img src="<?= esc(base_url($photoPath), 'attr') ?>" alt="Profil" class="profile-photo-round">
             </div>
             <div class="compte-left-labels">
                 <p class="compte-label">Email</p>

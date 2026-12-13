@@ -209,17 +209,17 @@ class RattrapageModel extends Model
         if ($studentCodes !== []) {
             $builderEtudiants = $this->db->table('rattrapants');
             $builderEtudiants->select('
-                rattrapants.codeEtudiant,
+                rattrapants.codeetudiant,
                 rattrapage.heure_debut,
                 rattrapage.duree_minutes,
                 etudiant.nom,
                 etudiant.prenom
             ');
             $builderEtudiants->join('rattrapage', 'rattrapage.id_rattrapage = rattrapants.id_rattrapage');
-            $builderEtudiants->join('etudiant', 'etudiant.code = rattrapants.codeEtudiant');
+            $builderEtudiants->join('etudiant', 'etudiant.code = rattrapants.codeetudiant');
             $builderEtudiants->where('rattrapage.date_rattrapage', $date);
             $builderEtudiants->where('rattrapage.etat !=', 'REFUSE');
-            $builderEtudiants->whereIn('rattrapants.codeEtudiant', $studentCodes);
+            $builderEtudiants->whereIn('rattrapants.codeetudiant', $studentCodes);
 
             if ($excludeId !== null) {
                 $builderEtudiants->where('rattrapants.id_rattrapage !=', $excludeId);
@@ -268,7 +268,7 @@ class RattrapageModel extends Model
         foreach (array_unique($studentCodes) as $codeEtudiant) {
             $this->db->table('rattrapants')->insert([
                 'id_rattrapage' => $idRattrapage,
-                'codeEtudiant' => $codeEtudiant,
+                'codeetudiant' => $codeEtudiant,
             ]);
         }
 

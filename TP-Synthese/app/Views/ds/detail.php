@@ -130,7 +130,7 @@ MySGRDS | Visionner DS
         </div>
     <?php endif; ?>
 
-    <?php if ($role === 'DE'): ?>
+    <?php if (session()->get('fonction') === 'DE'): ?>
         <div class="action-buttons">
             <a href="<?= base_url('ds/modifier/' . $ds['id_ds']) ?>" class="btn-action btn-validate">
                 <span class="btn-icon">✓</span> Modifier le DS
